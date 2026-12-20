@@ -1407,7 +1407,7 @@ function CertificatesTab() {
 function SignupsTab() {
   const [requests, setRequests] = useState<any[]>([])
   useEffect(() => {
-    supabase.from('student_signup_requests').select('*').order('created_at', { ascending: false })
+    supabase.from('student_signup_requests').select('id,name,roll,class,session,email,status,created_at').order('created_at', { ascending: false })
       .then(({ data }) => setRequests(data || []))
   }, [])
 

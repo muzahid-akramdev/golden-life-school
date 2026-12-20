@@ -23,11 +23,15 @@ export default function ResultPage() {
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true); setNotFound(false); setStudent(null); setResult(null)
-    const { data } = await supabase.from('gl_students').select('*')
-      .eq('roll', Number(roll)).eq('class_num', cls).eq('exam_type', exam).eq('exam_year', session).single()
-    if (!data) { setNotFound(true); setLoading(false); return }
-    setStudent(data)
-    setResult(calcResult(data))
+    // Restricted database function: returns only the one matching result,
+    // the full results table is not publicly readable.
+    const { data } = await supabase.rpc('get_result', {
+      p_roll: Number(roll), p_class: cls, p_exam: exam, p_year: session,
+    })
+    const row = Array.isArray(data) ? data[0] : data
+    if (!row) { setNotFound(true); setLoading(false); return }
+    setStudent(row)
+    setResult(calcResult(row))
     setLoading(false)
   }
 

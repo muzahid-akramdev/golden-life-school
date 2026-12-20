@@ -42,20 +42,22 @@ export default function StudentPortal() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault(); setLoginLoading(true); setLoginError('')
-    // Check approved signup
+    // Password is verified by Supabase Auth — it is never stored in our tables.
+    const { data: authData, error: authErr } = await supabase.auth.signInWithPassword({ email, password })
+    if (authErr || !authData.user) { setLoginError('ইমেইল বা পাসওয়ার্ড ভুল।'); setLoginLoading(false); return }
+    // Only admin-approved students may enter the portal.
     const { data: req } = await supabase.from('student_signup_requests')
-      .select('*').eq('email', email).eq('status', 'approved').single()
-    if (!req) { setLoginError('অনুমোদিত অ্যাকাউন্ট পাওয়া যায়নি।'); setLoginLoading(false); return }
-    // Simple password check (stored as plain for now - in production use proper auth)
-    if (req.password_hash !== password) { setLoginError('পাসওয়ার্ড ভুল।'); setLoginLoading(false); return }
-    // Find student record
-    const { data: stu } = await supabase.from('students').select('*')
-      .ilike('roll', req.roll).eq('session', req.session).single()
-    if (stu) setStudent(stu as Student)
-    else {
-      // Create minimal student object from signup
-      setStudent({ id: req.id, name: req.name, roll: req.roll, class: req.class, section: null, father_name: '' })
+      .select('id,name,roll,class,session,email,status').eq('email', email).eq('status', 'approved').single()
+    if (!req) {
+      await supabase.auth.signOut()
+      setLoginError('অ্যাকাউন্ট এখনো অনুমোদিত হয়নি। স্কুল অফিসে যোগাযোগ করুন।')
+      setLoginLoading(false); return
     }
+    // Own student record only, via a restricted database function.
+    const { data: stuRows } = await supabase.rpc('get_my_student_profile')
+    const stu = Array.isArray(stuRows) ? stuRows[0] : stuRows
+    if (stu) setStudent(stu as Student)
+    else setStudent({ id: req.id, name: req.name, roll: req.roll, class: req.class, section: null, father_name: '' })
     setLoginLoading(false)
   }
 
@@ -64,9 +66,16 @@ export default function StudentPortal() {
     if (!signupForm.name || !signupForm.roll || !signupForm.class || !signupForm.email || !signupForm.password) {
       setSignupMsg('সব তথ্য পূরণ করুন।'); setSignupLoading(false); return
     }
+    if (signupForm.password.length < 6) {
+      setSignupMsg('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'); setSignupLoading(false); return
+    }
+    // Create the login account in Supabase Auth (password stays there, hashed).
+    const { error: authErr } = await supabase.auth.signUp({ email: signupForm.email, password: signupForm.password })
+    if (authErr) { setSignupMsg('রেজিস্ট্রেশন করা যায়নি। ইমেইলটি যাচাই করে আবার চেষ্টা করুন।'); setSignupLoading(false); return }
+    // Approval request only — no password is stored in this table.
     const { error } = await supabase.from('student_signup_requests').insert([{
       name: signupForm.name, roll: signupForm.roll, class: signupForm.class,
-      session: signupForm.session, email: signupForm.email, password_hash: signupForm.password,
+      session: signupForm.session, email: signupForm.email,
       status: 'pending'
     }])
     if (error) { setSignupMsg(error.code === '23505' ? 'এই ইমেইল আগেই রেজিস্ট্রেশন করা হয়েছে।' : 'সমস্যা হয়েছে। আবার চেষ্টা করুন।'); setSignupLoading(false); return }
@@ -119,9 +128,12 @@ export default function StudentPortal() {
   const loadResult = async () => {
     if (!student) return
     setResultLoading(true); setResultData(null)
-    const { data } = await supabase.from('gl_students').select('*')
-      .ilike('roll', student.roll).eq('exam_type', resultExam).eq('exam_year', resultYear).single()
-    if (data) setResultData(calcResult(data))
+    const rollNum = Number(String(student.roll).replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d))))
+    const { data } = await supabase.rpc('get_result', {
+      p_roll: rollNum, p_class: student.class, p_exam: resultExam, p_year: resultYear,
+    })
+    const row = Array.isArray(data) ? data[0] : data
+    if (row) setResultData(calcResult(row))
     setResultLoading(false)
   }
 
@@ -224,7 +236,7 @@ export default function StudentPortal() {
             <div className="bangla"><p className="font-semibold">{student.name}</p>
               <p className="text-primary-300 text-xs">{student.class} | রোল: {student.roll}</p>
             </div>
-            <button onClick={() => setStudent(null)} className="flex items-center gap-1.5 text-primary-300 hover:text-white text-sm bangla">
+            <button onClick={async () => { await supabase.auth.signOut(); setStudent(null) }} className="flex items-center gap-1.5 text-primary-300 hover:text-white text-sm bangla">
               <LogOut size={15}/> লগআউট
             </button>
           </div>
