@@ -1,15 +1,34 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
-import { SCHOOL, currentYearBn } from '@/lib/data'
+import { SCHOOL, currentYearBn, toBn } from '@/lib/data'
+import {
+  CLASS_NUMS, EXAM_ORDER, EXAM_PRIORITY, bnToEn, classLabelIndex,
+  classNumToLabel, combinedMerit, examsPresent, labelToClassNum,
+  nextClassLabel, rollNum,
+} from '@/lib/merit'
 import { generateAdmissionPDF } from '@/lib/admissionPDF'
 import { generatePratyayanPatra, generatePrashangsaPatra, generateTransferCertificate } from '@/lib/certificatesPDF'
 import { calcResult, GRADE_COLORS } from '@/lib/grades'
 import {
   LogIn, LogOut, Bell, Users, BookOpen, Image, FileText,
   Upload, Plus, Trash2, Eye, CheckCircle, X, Save,
-  Download, UserPlus, Newspaper, Settings, Search, Award, FileCheck
+  Download, UserPlus, Newspaper, Settings, Search, Award, FileCheck,
+  ArrowUp, ArrowDown, GraduationCap, ListOrdered, Printer, RefreshCw, Trophy
 } from 'lucide-react'
+
+// বড় তালিকা পেজ ধরে ধরে আনা (Supabase একবারে সর্বোচ্চ ১০০০ সারি দেয়)
+async function fetchAllRows(build: (from: number, to: number) => any): Promise<any[]> {
+  const out: any[] = []
+  const page = 1000
+  for (let from = 0; ; from += page) {
+    const { data, error } = await build(from, from + page - 1)
+    if (error) throw error
+    out.push(...(data || []))
+    if (!data || data.length < page) break
+  }
+  return out
+}
 
 type Tab = 'dashboard' | 'notices' | 'students' | 'results' | 'admissions' | 'gallery' | 'blog' | 'teachers' | 'contacts' | 'signups' | 'certificates'
 
@@ -250,24 +269,65 @@ function StudentsTab() {
   const [form, setForm] = useState({ name: '', roll: '', class: '', section: '', session: currentYearBn(), father_name: '', mother_name: '', phone: '' })
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
   const [search, setSearch] = useState('')
+  const [sessionFilter, setSessionFilter] = useState('')
+  const [classFilter, setClassFilter] = useState('all')
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const fileRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    supabase.from('students').select('*').order('class').order('roll')
-      .then(({ data }) => setStudents(data || []))
-  }, [])
+  // রেজাল্ট থেকে আমদানি
+  const [importYear, setImportYear] = useState(String(new Date().getFullYear()))
+  const [importPreview, setImportPreview] = useState<any>(null)
+  const [importBusy, setImportBusy] = useState(false)
+
+  // প্রমোশন প্রিভিউ: [{student, combinedTotal, newRoll}]
+  const [promoRows, setPromoRows] = useState<any[] | null>(null)
+  const [promoBusy, setPromoBusy] = useState(false)
+  // সিরিয়াল নতুনভাবে বসানো: [{student, newRoll}]
+  const [reserialRows, setReserialRows] = useState<any[] | null>(null)
+  const [reserialBusy, setReserialBusy] = useState(false)
+
+  const loadStudents = async () => {
+    try {
+      const data = await fetchAllRows((from, to) =>
+        supabase.from('students').select('*').range(from, to))
+      setStudents(data)
+      setSessionFilter(prev => {
+        if (prev) return prev
+        const sessions = Array.from(new Set(data.map(s => s.session).filter(Boolean)))
+          .sort((a, b) => Number(bnToEn(b)) - Number(bnToEn(a)))
+        return sessions.includes(currentYearBn()) ? currentYearBn() : (sessions[0] || currentYearBn())
+      })
+    } catch (e: any) { setErr('শিক্ষার্থী লোড করা যায়নি: ' + e.message) }
+  }
+  useEffect(() => { loadStudents() }, [])
+
+  const sessions = Array.from(new Set(students.map(s => s.session).filter(Boolean)))
+    .sort((a, b) => Number(bnToEn(b)) - Number(bnToEn(a)))
+  const inSession = students.filter(s => !sessionFilter || s.session === sessionFilter)
+  const classCount = (c: string) => inSession.filter(s => s.class === c).length
+  const filtered = inSession
+    .filter(s => classFilter === 'all' || s.class === classFilter)
+    .filter(s => !search || (s.name || '').includes(search) || bnToEn(s.roll).includes(bnToEn(search)))
+    .sort((a, b) => classLabelIndex(a.class) - classLabelIndex(b.class) || rollNum(a.roll) - rollNum(b.roll))
 
   const add = async () => {
-    setLoading(true)
-    const { data } = await supabase.from('students').insert([form]).select().single()
-    if (data) { setStudents(s => [...s, data]); setMsg('শিক্ষার্থী যোগ হয়েছে!'); setForm({ name: '', roll: '', class: '', section: '', session: currentYearBn(), father_name: '', mother_name: '', phone: '' }) }
+    setLoading(true); setErr('')
+    const { data, error } = await supabase.from('students').insert([form]).select().single()
+    if (error) setErr('যোগ করা যায়নি: ' + error.message)
+    else if (data) {
+      setStudents(s => [...s, data]); setMsg('শিক্ষার্থী যোগ হয়েছে!')
+      setSessionFilter(form.session); setClassFilter(form.class)
+      setForm({ name: '', roll: '', class: '', section: '', session: currentYearBn(), father_name: '', mother_name: '', phone: '' })
+    }
     setLoading(false)
   }
 
   const del = async (id: string) => {
     await supabase.from('students').delete().eq('id', id)
     setStudents(s => s.filter(x => x.id !== id))
+    setSelectedIds(prev => { const n = new Set(prev); n.delete(id); return n })
   }
 
   const handleExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -288,17 +348,331 @@ function StudentsTab() {
       mother_name: r['মাতার নাম'] || r['mother_name'] || '',
       phone: String(r['ফোন'] || r['phone'] || ''),
     }))
-    const { data } = await supabase.from('students').insert(mapped).select()
-    if (data) setStudents(s => [...s, ...data])
-    setMsg(`${mapped.length}টি শিক্ষার্থী আমদানি হয়েছে!`)
+    const { data, error } = await supabase.from('students').insert(mapped).select()
+    if (error) setErr('আমদানি ব্যর্থ: ' + error.message)
+    else if (data) { setStudents(s => [...s, ...data]); setMsg(`${mapped.length}টি শিক্ষার্থী আমদানি হয়েছে!`) }
   }
 
-  const filtered = students.filter(s => s.name.includes(search) || s.roll.includes(search))
+  // ── রেজাল্ট থেকে শিক্ষার্থী বসানো ──
+  const buildImportPreview = async () => {
+    setImportBusy(true); setErr(''); setMsg(''); setImportPreview(null)
+    try {
+      const rows = await fetchAllRows((from, to) =>
+        supabase.from('gl_students').select('roll,name,class_num,exam_type,section')
+          .eq('exam_year', importYear).range(from, to))
+      if (!rows.length) { setErr(`${toBn(importYear)} সালের কোনো ফলাফল পাওয়া যায়নি।`); setImportBusy(false); return }
+      const session = toBn(importYear)
+      const existingKeys = new Set(students
+        .filter(s => s.session === session)
+        .map(s => `${s.class}|${rollNum(s.roll)}`))
+      const perClass: any[] = []
+      const toInsert: any[] = []
+      for (const classNum of CLASS_NUMS) {
+        const classRows = rows.filter(r => String(r.class_num) === classNum)
+        if (!classRows.length) continue
+        // সর্বশেষ পরীক্ষা: বার্ষিক > নির্বাচনি > প্রথম সাময়িক
+        const exam = EXAM_PRIORITY.find(e => classRows.some(r => r.exam_type === e))
+        if (!exam) continue
+        const label = classNumToLabel(classNum)
+        const seenRolls = new Set<number>()
+        let count = 0, newCount = 0
+        for (const r of classRows.filter(r => r.exam_type === exam).sort((a, b) => a.roll - b.roll)) {
+          if (seenRolls.has(Number(r.roll))) continue
+          seenRolls.add(Number(r.roll))
+          count++
+          if (existingKeys.has(`${label}|${Number(r.roll)}`)) continue
+          newCount++
+          toInsert.push({
+            name: r.name, roll: String(r.roll), class: label,
+            section: r.section || null, session,
+            father_name: '', mother_name: '', phone: '',
+          })
+        }
+        perClass.push({ label, exam, count, newCount, existCount: count - newCount })
+      }
+      setImportPreview({ perClass, toInsert, session, year: importYear })
+    } catch (e: any) { setErr('ফলাফল পড়া যায়নি: ' + e.message) }
+    setImportBusy(false)
+  }
+
+  const confirmImport = async () => {
+    if (!importPreview) return
+    setImportBusy(true); setErr('')
+    try {
+      const inserted: any[] = []
+      for (let i = 0; i < importPreview.toInsert.length; i += 100) {
+        const { data, error } = await supabase.from('students')
+          .insert(importPreview.toInsert.slice(i, i + 100)).select()
+        if (error) throw error
+        inserted.push(...(data || []))
+      }
+      setStudents(s => [...s, ...inserted])
+      setSessionFilter(importPreview.session)
+      setClassFilter('all')
+      const skipped = importPreview.perClass.reduce((a: number, c: any) => a + c.existCount, 0)
+      setMsg(`রেজাল্ট থেকে ${inserted.length} জন শিক্ষার্থী বসানো হয়েছে${skipped ? `, ${skipped} জন আগেই ছিল বলে বাদ গেছে` : ''}।`)
+      setImportPreview(null)
+    } catch (e: any) { setErr('বসানো ব্যর্থ: ' + e.message) }
+    setImportBusy(false)
+  }
+
+  // ── নির্বাচন ──
+  const toggleSelect = (id: string) => setSelectedIds(prev => {
+    const n = new Set(prev)
+    n.has(id) ? n.delete(id) : n.add(id)
+    return n
+  })
+  const allFilteredSelected = filtered.length > 0 && filtered.every(s => selectedIds.has(s.id))
+  const toggleSelectAll = () => setSelectedIds(prev => {
+    const n = new Set(prev)
+    if (allFilteredSelected) filtered.forEach(s => n.delete(s.id))
+    else filtered.forEach(s => n.add(s.id))
+    return n
+  })
+
+  const nextClass = classFilter !== 'all' ? nextClassLabel(classFilter) : null
+  const newSession = sessionFilter ? toBn(Number(bnToEn(sessionFilter)) + 1) : ''
+
+  // ── প্রমোশন: মেধা সিরিয়াল অনুযায়ী প্রিভিউ ──
+  const openPromotion = async () => {
+    if (classFilter === 'all' || !nextClass) return
+    const chosen = filtered.filter(s => selectedIds.has(s.id))
+    if (!chosen.length) { setErr('আগে শিক্ষার্থী নির্বাচন করুন।'); return }
+    setPromoBusy(true); setErr(''); setMsg('')
+    try {
+      const year = bnToEn(sessionFilter)
+      const classNum = labelToClassNum(classFilter)
+      const rows = await fetchAllRows((from, to) =>
+        supabase.from('gl_students').select('*')
+          .eq('class_num', classNum).eq('exam_year', year).range(from, to))
+      const merit = combinedMerit(rows)
+      const totalByRoll = new Map(merit.map(m => [m.roll, m.combined]))
+      const ordered = [...chosen].sort((a, b) => {
+        const ta = totalByRoll.get(rollNum(a.roll))
+        const tb = totalByRoll.get(rollNum(b.roll))
+        if (ta != null && tb != null) return tb - ta || rollNum(a.roll) - rollNum(b.roll)
+        if (ta != null) return -1
+        if (tb != null) return 1
+        return rollNum(a.roll) - rollNum(b.roll)
+      })
+      setPromoRows(ordered.map((s, i) => ({
+        student: s,
+        combinedTotal: totalByRoll.get(rollNum(s.roll)) ?? null,
+        meritPos: i,
+        newRoll: String(i + 1),
+      })))
+    } catch (e: any) { setErr('মেধা তালিকা তৈরি করা যায়নি: ' + e.message) }
+    setPromoBusy(false)
+  }
+
+  const rollProblems = (rows: any[]) => {
+    const seen = new Set<number>()
+    let dup = false, invalid = false
+    for (const r of rows) {
+      const n = Number(bnToEn(r.newRoll))
+      if (!Number.isInteger(n) || n < 1) invalid = true
+      else if (seen.has(n)) dup = true
+      else seen.add(n)
+    }
+    return { dup, invalid }
+  }
+
+  // তালিকায় উপরে/নিচে সরালে সিরিয়াল (রোল) আবার ১,২,৩... হয়ে যায়
+  const moveRow = (rows: any[], setRows: (r: any[]) => void, idx: number, dir: -1 | 1) => {
+    const j = idx + dir
+    if (j < 0 || j >= rows.length) return
+    const next = [...rows]
+    ;[next[idx], next[j]] = [next[j], next[idx]]
+    setRows(next.map((r, i) => ({ ...r, newRoll: String(i + 1) })))
+  }
+
+  const promoExistingRolls = new Set(students
+    .filter(s => s.session === newSession && s.class === nextClass)
+    .map(s => rollNum(s.roll)))
+
+  const confirmPromotion = async () => {
+    if (!promoRows || !nextClass) return
+    setPromoBusy(true); setErr('')
+    try {
+      const toInsert = promoRows
+        .filter(r => !promoExistingRolls.has(Number(bnToEn(r.newRoll))))
+        .map(r => ({
+          name: r.student.name,
+          roll: String(Number(bnToEn(r.newRoll))),
+          class: nextClass,
+          section: r.student.section || null,
+          session: newSession,
+          father_name: r.student.father_name || '',
+          mother_name: r.student.mother_name || '',
+          phone: r.student.phone || '',
+        }))
+      const skipped = promoRows.length - toInsert.length
+      const inserted: any[] = []
+      for (let i = 0; i < toInsert.length; i += 100) {
+        const { data, error } = await supabase.from('students').insert(toInsert.slice(i, i + 100)).select()
+        if (error) throw error
+        inserted.push(...(data || []))
+      }
+      setStudents(s => [...s, ...inserted])
+      setPromoRows(null)
+      setSelectedIds(new Set())
+      setSessionFilter(newSession)
+      setClassFilter(nextClass)
+      setMsg(`${inserted.length} জনকে ${nextClass} (${newSession} সেশন) শ্রেণিতে উঠানো হয়েছে${skipped ? `, ${skipped} জনের রোল আগেই ছিল বলে বাদ গেছে` : ''}।`)
+    } catch (e: any) { setErr('প্রমোশন ব্যর্থ: ' + e.message) }
+    setPromoBusy(false)
+  }
+
+  // ── সিরিয়াল নতুনভাবে বসানো (বর্তমান শ্রেণি+সেশন) ──
+  const openReserial = () => {
+    if (classFilter === 'all') return
+    const rows = inSession.filter(s => s.class === classFilter)
+      .sort((a, b) => rollNum(a.roll) - rollNum(b.roll))
+    setReserialRows(rows.map(s => ({ student: s, newRoll: String(rollNum(s.roll)) })))
+  }
+
+  const saveReserial = async () => {
+    if (!reserialRows) return
+    setReserialBusy(true); setErr('')
+    try {
+      const changed = reserialRows.filter(r => String(Number(bnToEn(r.newRoll))) !== String(rollNum(r.student.roll)))
+      // প্রথমে অস্থায়ী রোল, যাতে অদলবদলে সংঘর্ষ না হয়
+      for (const r of changed) {
+        const { error } = await supabase.from('students')
+          .update({ roll: `tmp-${r.student.id}` }).eq('id', r.student.id)
+        if (error) throw error
+      }
+      for (const r of changed) {
+        const { error } = await supabase.from('students')
+          .update({ roll: String(Number(bnToEn(r.newRoll))) }).eq('id', r.student.id)
+        if (error) throw error
+      }
+      const newRollById = new Map(reserialRows.map(r => [r.student.id, String(Number(bnToEn(r.newRoll)))]))
+      setStudents(s => s.map(x => newRollById.has(x.id) ? { ...x, roll: newRollById.get(x.id) } : x))
+      setReserialRows(null)
+      setMsg(`${classFilter} শ্রেণির সিরিয়াল নতুনভাবে বসানো হয়েছে (${changed.length} জনের রোল বদলেছে)।`)
+    } catch (e: any) { setErr('সিরিয়াল সংরক্ষণ ব্যর্থ: ' + e.message) }
+    setReserialBusy(false)
+  }
+
   const inputCls = "border border-neutral-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary-400 bangla"
+  const promoProb = promoRows ? rollProblems(promoRows) : { dup: false, invalid: false }
+  const reserialProb = reserialRows ? rollProblems(reserialRows) : { dup: false, invalid: false }
+
+  const serialTable = (
+    rows: any[],
+    setRows: (r: any[]) => void,
+    showTotal: boolean,
+    existingRolls?: Set<number>,
+  ) => (
+    <div className="overflow-x-auto max-h-[55vh] overflow-y-auto border border-neutral-200 rounded-xl">
+      <table className="w-full text-sm">
+        <thead className="bg-neutral-50 sticky top-0">
+          <tr>
+            {['সিরিয়াল', 'নাম', 'পুরনো রোল', ...(showTotal ? ['কম্বাইন্ড মোট'] : []), 'নতুন রোল', 'সরান'].map(h => (
+              <th key={h} className="text-left px-3 py-2.5 font-medium text-neutral-600 bangla text-xs">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => {
+            const conflict = existingRolls?.has(Number(bnToEn(r.newRoll)))
+            return (
+              <tr key={r.student.id} className={`border-b border-neutral-100 ${conflict ? 'bg-red-50' : ''}`}>
+                <td className="px-3 py-2 font-semibold text-primary-700">{toBn(i + 1)}</td>
+                <td className="px-3 py-2 bangla font-medium">{r.student.name}</td>
+                <td className="px-3 py-2 bangla text-neutral-500">{r.student.roll}</td>
+                {showTotal && (
+                  <td className="px-3 py-2 bangla">{r.combinedTotal != null ? toBn(r.combinedTotal) : '—'}</td>
+                )}
+                <td className="px-3 py-2">
+                  <input value={r.newRoll}
+                    onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, newRoll: e.target.value } : x))}
+                    className="w-20 border border-neutral-300 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:border-primary-400" />
+                  {conflict && <span className="block text-[11px] text-red-600 bangla mt-0.5">এই রোল আগেই আছে — বাদ যাবে</span>}
+                </td>
+                <td className="px-3 py-2">
+                  <div className="flex gap-1">
+                    <button onClick={() => moveRow(rows, setRows, i, -1)} disabled={i === 0}
+                      className="p-1.5 border border-neutral-300 rounded-lg text-neutral-600 hover:bg-neutral-50 disabled:opacity-30" title="উপরে">
+                      <ArrowUp size={13} />
+                    </button>
+                    <button onClick={() => moveRow(rows, setRows, i, 1)} disabled={i === rows.length - 1}
+                      className="p-1.5 border border-neutral-300 rounded-lg text-neutral-600 hover:bg-neutral-50 disabled:opacity-30" title="নিচে">
+                      <ArrowDown size={13} />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
 
   return (
     <div>
       <h2 className="font-display text-2xl font-bold text-neutral-800 mb-6 bangla">শিক্ষার্থী ব্যবস্থাপনা</h2>
+      {msg && <p className="text-green-700 bg-green-50 border border-green-200 rounded-xl px-4 py-3 text-sm bangla mb-4 flex items-center gap-2"><CheckCircle size={15} />{msg}</p>}
+      {err && <p className="text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm bangla mb-4">{err}</p>}
+
+      {/* রেজাল্ট থেকে শিক্ষার্থী বসানো */}
+      <div className="bg-white rounded-2xl border border-neutral-200 p-6 mb-6">
+        <h3 className="font-semibold mb-1 bangla">রেজাল্ট থেকে শিক্ষার্থী বসান</h3>
+        <p className="text-xs text-neutral-500 bangla mb-4">
+          ফলাফলের তালিকা থেকে সব শ্রেণির শিক্ষার্থীর নাম, রোল ও শ্রেণি এখানে বসে যাবে
+          (প্রতি শ্রেণিতে সর্বশেষ পরীক্ষা: বার্ষিক, না থাকলে নির্বাচনি, না থাকলে প্রথম সাময়িক)।
+          যারা আগেই আছে তারা বাদ যাবে, কারো তথ্য মুছবে না।
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <select value={importYear} onChange={e => { setImportYear(e.target.value); setImportPreview(null) }} className={inputCls}>
+            {Array.from({ length: 8 }, (_, i) => String(new Date().getFullYear() - i)).map(y => (
+              <option key={y} value={y}>{toBn(y)} সালের ফলাফল</option>
+            ))}
+          </select>
+          <button onClick={buildImportPreview} disabled={importBusy}
+            className="flex items-center gap-2 bg-gold-500 hover:bg-gold-600 disabled:bg-neutral-400 text-white px-5 py-2.5 rounded-xl text-sm bangla font-medium">
+            <Users size={15} />{importBusy ? 'দেখা হচ্ছে...' : 'রেজাল্ট থেকে শিক্ষার্থী বসান'}
+          </button>
+        </div>
+        {importPreview && (
+          <div className="mt-4 border border-neutral-200 rounded-xl p-4">
+            <p className="text-sm font-semibold bangla mb-3">
+              {toBn(importPreview.year)} সাল — মোট {toBn(importPreview.perClass.reduce((a: number, c: any) => a + c.count, 0))} জন,
+              নতুন বসবে {toBn(importPreview.toInsert.length)} জন
+            </p>
+            <div className="overflow-x-auto mb-4">
+              <table className="w-full text-sm">
+                <thead><tr className="text-neutral-500 border-b">
+                  {['শ্রেণি', 'যে পরীক্ষা থেকে', 'মোট', 'নতুন', 'আগেই আছে'].map(h => (
+                    <th key={h} className="text-left px-3 py-2 font-medium bangla text-xs">{h}</th>
+                  ))}
+                </tr></thead>
+                <tbody>
+                  {importPreview.perClass.map((c: any) => (
+                    <tr key={c.label} className="border-b border-neutral-50">
+                      <td className="px-3 py-2 bangla font-medium">{c.label}</td>
+                      <td className="px-3 py-2 bangla text-neutral-500">{c.exam}</td>
+                      <td className="px-3 py-2 bangla">{toBn(c.count)}</td>
+                      <td className="px-3 py-2 bangla text-green-700 font-semibold">{toBn(c.newCount)}</td>
+                      <td className="px-3 py-2 bangla text-neutral-400">{toBn(c.existCount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex gap-3">
+              <button onClick={() => setImportPreview(null)}
+                className="border border-neutral-300 px-4 py-2.5 rounded-xl text-sm bangla text-neutral-600">বাতিল</button>
+              <button onClick={confirmImport} disabled={importBusy || !importPreview.toInsert.length}
+                className="flex items-center gap-2 bg-primary-600 hover:bg-primary-700 disabled:bg-neutral-400 text-white px-5 py-2.5 rounded-xl text-sm bangla font-medium">
+                <CheckCircle size={15} />{importBusy ? 'বসানো হচ্ছে...' : `নিশ্চিত করুন — ${toBn(importPreview.toInsert.length)} জন বসান`}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Add form */}
       <div className="bg-white rounded-2xl border border-neutral-200 p-6 mb-6">
@@ -319,7 +693,6 @@ function StudentsTab() {
           <input value={form.phone} onChange={e => setForm(f => ({...f, phone: e.target.value}))} placeholder="ফোন *" className={inputCls} />
           <input value={form.session} onChange={e => setForm(f => ({...f, session: e.target.value}))} placeholder="সেশন" className={inputCls} />
         </div>
-        {msg && <p className="text-green-600 text-sm bangla mb-3 flex items-center gap-1"><CheckCircle size={14} />{msg}</p>}
         <div className="flex gap-3">
           <button onClick={add} disabled={loading || !form.name || !form.roll || !form.class}
             className="flex items-center gap-2 bg-primary-600 hover:bg-primary-700 disabled:bg-neutral-400 text-white px-5 py-2.5 rounded-xl text-sm bangla">
@@ -338,18 +711,65 @@ function StudentsTab() {
 
       {/* List */}
       <div className="bg-white rounded-2xl border border-neutral-200 overflow-hidden">
-        <div className="p-4 border-b border-neutral-200">
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="নাম বা রোল দিয়ে খুঁজুন..."
-            className="w-full max-w-xs border border-neutral-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary-400 bangla" />
+        <div className="p-4 border-b border-neutral-200 space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="নাম বা রোল দিয়ে খুঁজুন..."
+              className="w-full max-w-xs border border-neutral-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary-400 bangla" />
+            <select value={sessionFilter} onChange={e => { setSessionFilter(e.target.value); setSelectedIds(new Set()) }} className={inputCls}>
+              {sessions.map(s => <option key={s} value={s}>সেশন {s}</option>)}
+              {!sessions.length && <option value={sessionFilter}>সেশন {sessionFilter}</option>}
+            </select>
+            <span className="text-sm text-neutral-500 bangla">
+              {sessionFilter} সেশনে মোট {toBn(inSession.length)} জন
+              {classFilter !== 'all' && ` · ${classFilter} ${toBn(classCount(classFilter))} জন`}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => { setClassFilter('all'); setSelectedIds(new Set()) }}
+              className={`bangla text-sm px-3.5 py-1.5 rounded-xl font-medium ${classFilter === 'all' ? 'bg-primary-600 text-white' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'}`}>
+              সব শ্রেণি ({toBn(inSession.length)})
+            </button>
+            {SCHOOL.classes.map(c => (
+              <button key={c} onClick={() => { setClassFilter(c); setSelectedIds(new Set()) }}
+                className={`bangla text-sm px-3.5 py-1.5 rounded-xl font-medium ${classFilter === c ? 'bg-gold-500 text-white' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'}`}>
+                {c} ({toBn(classCount(c))})
+              </button>
+            ))}
+          </div>
+          {classFilter !== 'all' && (
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <span className="text-sm text-neutral-500 bangla">নির্বাচিত {toBn(filtered.filter(s => selectedIds.has(s.id)).length)} জন</span>
+              {nextClass ? (
+                <button onClick={openPromotion} disabled={promoBusy || !filtered.some(s => selectedIds.has(s.id))}
+                  className="flex items-center gap-2 bg-green-600 hover:bg-green-700 disabled:bg-neutral-400 text-white px-4 py-2 rounded-xl text-sm bangla font-medium">
+                  <GraduationCap size={15} />{promoBusy ? 'মেধা তালিকা তৈরি হচ্ছে...' : `পরবর্তী শ্রেণিতে উঠান (${nextClass}, ${newSession})`}
+                </button>
+              ) : (
+                <span className="text-sm text-neutral-400 bangla">দশম শ্রেণির পরের শ্রেণি নেই</span>
+              )}
+              <button onClick={openReserial} disabled={!inSession.some(s => s.class === classFilter)}
+                className="flex items-center gap-2 border border-primary-400 text-primary-600 hover:bg-primary-50 disabled:opacity-40 px-4 py-2 rounded-xl text-sm bangla font-medium">
+                <ListOrdered size={15} />সিরিয়াল নতুনভাবে বসান
+              </button>
+            </div>
+          )}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-neutral-50 border-b border-neutral-200">
-              <tr>{['রোল', 'নাম', 'শ্রেণি', 'বিভাগ', 'পিতা', 'ফোন', ''].map(h => <th key={h} className="text-left px-4 py-3 font-medium text-neutral-600 bangla">{h}</th>)}</tr>
+              <tr>
+                <th className="px-3 py-3">
+                  <input type="checkbox" checked={allFilteredSelected} onChange={toggleSelectAll} className="w-4 h-4" />
+                </th>
+                {['রোল', 'নাম', 'শ্রেণি', 'বিভাগ', 'পিতা', 'ফোন', ''].map(h => <th key={h} className="text-left px-4 py-3 font-medium text-neutral-600 bangla">{h}</th>)}
+              </tr>
             </thead>
             <tbody>
-              {filtered.slice(0, 50).map(s => (
-                <tr key={s.id} className="border-b border-neutral-100 hover:bg-neutral-50">
+              {filtered.map(s => (
+                <tr key={s.id} className={`border-b border-neutral-100 hover:bg-neutral-50 ${selectedIds.has(s.id) ? 'bg-primary-50' : ''}`}>
+                  <td className="px-3 py-3">
+                    <input type="checkbox" checked={selectedIds.has(s.id)} onChange={() => toggleSelect(s.id)} className="w-4 h-4" />
+                  </td>
                   <td className="px-4 py-3 bangla">{s.roll}</td>
                   <td className="px-4 py-3 font-medium bangla">{s.name}</td>
                   <td className="px-4 py-3 bangla text-sm">{s.class}</td>
@@ -359,17 +779,96 @@ function StudentsTab() {
                   <td className="px-4 py-3"><button onClick={() => del(s.id)} className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg"><Trash2 size={14} /></button></td>
                 </tr>
               ))}
+              {!filtered.length && (
+                <tr><td colSpan={8} className="text-center py-10 text-neutral-400 bangla">
+                  কোনো শিক্ষার্থী নেই — উপরে “রেজাল্ট থেকে শিক্ষার্থী বসান” বাটন দিয়ে নাম বসান।
+                </td></tr>
+              )}
             </tbody>
           </table>
         </div>
+        <div className="px-4 py-2.5 bg-neutral-50 border-t border-neutral-200 text-xs text-neutral-500 bangla">
+          দেখানো হচ্ছে {toBn(filtered.length)} জন
+        </div>
       </div>
+
+      {/* প্রমোশন প্রিভিউ */}
+      {promoRows && nextClass && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => !promoBusy && setPromoRows(null)}>
+          <div className="bg-white rounded-2xl p-6 w-full max-w-3xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-2">
+              <h3 className="font-display font-bold text-lg text-neutral-800 bangla">
+                পরবর্তী শ্রেণিতে উঠান — {classFilter} → {nextClass} ({newSession} সেশন)
+              </h3>
+              <button onClick={() => setPromoRows(null)} className="text-neutral-400 hover:text-neutral-600"><X size={20} /></button>
+            </div>
+            <p className="text-xs text-neutral-500 bangla mb-4">
+              নতুন রোল প্রথমে কম্বাইন্ড মেধা সিরিয়াল অনুযায়ী বসানো হয়েছে। চাইলে উপরে/নিচে সরিয়ে
+              বা রোলের ঘরে সরাসরি লিখে সিরিয়াল বদলাতে পারবেন। পুরনো বছরের তথ্য মুছবে না।
+            </p>
+            {serialTable(promoRows, setPromoRows, true, promoExistingRolls)}
+            {(promoProb.dup || promoProb.invalid) && (
+              <p className="text-red-600 text-sm bangla mt-3">
+                {promoProb.dup ? 'একই নতুন রোল একাধিক জনের আছে — ঠিক করুন।' : 'নতুন রোল অবশ্যই ১ বা তার বেশি সংখ্যা হতে হবে।'}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-3 justify-between mt-5">
+              <button onClick={() => setPromoRows([...promoRows]
+                  .sort((a, b) => a.meritPos - b.meritPos)
+                  .map((r, i) => ({ ...r, newRoll: String(i + 1) })))}
+                className="flex items-center gap-2 border border-neutral-300 px-4 py-2.5 rounded-xl text-sm bangla text-neutral-600 hover:bg-neutral-50">
+                <RefreshCw size={14} />মেধা অনুযায়ী আবার সাজান
+              </button>
+              <div className="flex gap-3">
+                <button onClick={() => setPromoRows(null)} disabled={promoBusy}
+                  className="border border-neutral-300 px-5 py-2.5 rounded-xl text-sm bangla text-neutral-600">বাতিল</button>
+                <button onClick={confirmPromotion} disabled={promoBusy || promoProb.dup || promoProb.invalid}
+                  className="bg-green-600 hover:bg-green-700 disabled:bg-neutral-400 text-white px-5 py-2.5 rounded-xl text-sm bangla font-medium flex items-center gap-2">
+                  <GraduationCap size={15} />{promoBusy ? 'উঠানো হচ্ছে...' : `নিশ্চিত করুন — ${toBn(promoRows.length)} জন উঠান`}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* সিরিয়াল নতুনভাবে বসানো */}
+      {reserialRows && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => !reserialBusy && setReserialRows(null)}>
+          <div className="bg-white rounded-2xl p-6 w-full max-w-3xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-2">
+              <h3 className="font-display font-bold text-lg text-neutral-800 bangla">
+                সিরিয়াল নতুনভাবে বসান — {classFilter} ({sessionFilter} সেশন)
+              </h3>
+              <button onClick={() => setReserialRows(null)} className="text-neutral-400 hover:text-neutral-600"><X size={20} /></button>
+            </div>
+            <p className="text-xs text-neutral-500 bangla mb-4">
+              উপরে/নিচে সরালে সিরিয়াল অনুযায়ী রোল ১, ২, ৩... হয়ে যাবে। চাইলে রোলের ঘরে সরাসরিও লিখতে পারবেন।
+            </p>
+            {serialTable(reserialRows, setReserialRows, false)}
+            {(reserialProb.dup || reserialProb.invalid) && (
+              <p className="text-red-600 text-sm bangla mt-3">
+                {reserialProb.dup ? 'একই রোল একাধিক জনের আছে — ঠিক করুন।' : 'রোল অবশ্যই ১ বা তার বেশি সংখ্যা হতে হবে।'}
+              </p>
+            )}
+            <div className="flex gap-3 justify-end mt-5">
+              <button onClick={() => setReserialRows(null)} disabled={reserialBusy}
+                className="border border-neutral-300 px-5 py-2.5 rounded-xl text-sm bangla text-neutral-600">বাতিল</button>
+              <button onClick={saveReserial} disabled={reserialBusy || reserialProb.dup || reserialProb.invalid}
+                className="bg-primary-600 hover:bg-primary-700 disabled:bg-neutral-400 text-white px-5 py-2.5 rounded-xl text-sm bangla font-medium flex items-center gap-2">
+                <Save size={14} />{reserialBusy ? 'সংরক্ষণ হচ্ছে...' : 'সিরিয়াল সংরক্ষণ করুন'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
 
 // ── Results (gl-result style) ─────────────────────────
 function ResultsTab() {
-  const [activeTab, setActiveTab] = useState<'upload'|'view'>('upload')
+  const [activeTab, setActiveTab] = useState<'upload'|'view'|'combined'>('upload')
   const [classNum, setClassNum] = useState('9')
   const [examYear, setExamYear] = useState(String(new Date().getFullYear()))
   const [examType, setExamType] = useState('নির্বাচনি পরীক্ষা')
@@ -387,6 +886,12 @@ function ResultsTab() {
   const [editForm, setEditForm] = useState<any>({})
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [searchRoll, setSearchRoll] = useState('')
+
+  // কম্বাইন্ড মেধা তালিকা
+  const [combinedRows, setCombinedRows] = useState<any[]>([])
+  const [combinedExams, setCombinedExams] = useState<string[]>([])
+  const [combinedLoading, setCombinedLoading] = useState(false)
+  const [combinedLoaded, setCombinedLoaded] = useState(false)
 
   const years = Array.from({length:8},(_,i)=>String(new Date().getFullYear()-i))
   const examTypes = ['প্রথম সাময়িক পরীক্ষা','নির্বাচনি পরীক্ষা','বার্ষিক পরীক্ষা']
@@ -455,6 +960,85 @@ function ResultsTab() {
     setViewData(data || [])
     setSelectedIds(new Set())
     setViewLoading(false)
+  }
+
+  const loadCombined = async () => {
+    setCombinedLoading(true); setError('')
+    try {
+      const rows = await fetchAllRows((from, to) =>
+        supabase.from('gl_students').select('*')
+          .eq('class_num', classNum).eq('exam_year', examYear).range(from, to))
+      setCombinedRows(combinedMerit(rows))
+      setCombinedExams(examsPresent(rows))
+      setCombinedLoaded(true)
+    } catch (e: any) { setError('কম্বাইন্ড তালিকা লোড করা যায়নি: ' + e.message) }
+    setCombinedLoading(false)
+  }
+
+  const printCombined = () => {
+    if (!combinedRows.length) return
+    const win = window.open('', '_blank')
+    if (!win) return
+    const cell = (v: any, bold = false) =>
+      `<td style="border:1px solid #d1d5db;padding:6px 8px;text-align:center;font-size:12px${bold ? ';font-weight:700' : ''}">${v == null ? '—' : toBn(v)}</td>`
+    const body = combinedRows.map((r, i) => `<tr style="background:${i % 2 === 0 ? '#fff' : '#f9fafb'}">
+      ${cell(i + 1, true)}${cell(r.roll)}
+      <td style="border:1px solid #d1d5db;padding:6px 10px;font-size:12px;font-weight:500">${r.name}</td>
+      ${cell(r.first)}${cell(r.selection)}${cell(r.annual)}${cell(r.combined, true)}
+    </tr>`).join('')
+    win.document.write(`<!DOCTYPE html><html lang="bn"><head>
+      <meta charset="UTF-8"><title>কম্বাইন্ড মেধা তালিকা</title>
+      <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+      <style>body{font-family:'Hind Siliguri',sans-serif;margin:16px;background:#fff}
+      @media print{body{margin:0}.no-print{display:none!important}}</style></head><body>
+      <div class="no-print" style="text-align:center;margin-bottom:16px">
+        <button onclick="window.print()" style="background:#1D5FA8;color:white;border:none;padding:12px 32px;border-radius:8px;font-size:15px;font-family:'Hind Siliguri',sans-serif;cursor:pointer">
+          🖨️ প্রিন্ট / PDF সেভ করুন
+        </button>
+      </div>
+      <div style="max-width:760px;margin:0 auto">
+        <div style="text-align:center;margin-bottom:14px">
+          <div style="font-size:19px;font-weight:700">গোল্ডেন লাইফ পাবলিক স্কুল</div>
+          <div style="font-size:12px;color:#6b7280">পাইকরতলী, কাজিপুর, সিরাজগঞ্জ</div>
+          <div style="font-size:15px;font-weight:600;margin-top:8px">কম্বাইন্ড মেধা তালিকা — ${classNumToLabel(classNum)} · ${toBn(examYear)} সাল</div>
+          <div style="font-size:12px;color:#6b7280">মোট নম্বরের সিরিয়াল অনুযায়ী সাজানো · মোট ${toBn(combinedRows.length)} জন</div>
+        </div>
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr style="background:#1D5FA8;color:white">
+            ${['মেধা সিরিয়াল', 'রোল', 'নাম', 'প্রথম সাময়িক মোট', 'নির্বাচনি মোট', 'বার্ষিক মোট', 'কম্বাইন্ড মোট']
+              .map(h => `<th style="border:1px solid #d1d5db;padding:8px;font-size:12px">${h}</th>`).join('')}
+          </tr></thead>
+          <tbody>${body}</tbody>
+        </table>
+        <div style="display:flex;justify-content:space-between;margin-top:36px">
+          <div style="text-align:center"><div style="width:150px;border-bottom:1px solid #333;margin-bottom:4px"></div>
+          <div style="font-size:11px;color:#6b7280">শ্রেণি শিক্ষকের স্বাক্ষর</div></div>
+          <div style="text-align:center"><div style="width:150px;border-bottom:1px solid #333;margin-bottom:4px"></div>
+          <div style="font-size:11px;color:#6b7280">অধ্যক্ষের স্বাক্ষর ও সীলমোহর</div></div>
+        </div>
+      </div>
+    </body></html>`)
+    win.document.close()
+  }
+
+  const downloadCombinedExcel = async () => {
+    if (!combinedRows.length) return
+    const XLSX = await import('xlsx')
+    const headers = ['মেধা সিরিয়াল', 'রোল', 'নাম', 'প্রথম সাময়িক মোট', 'নির্বাচনি মোট', 'বার্ষিক মোট', 'কম্বাইন্ড মোট']
+    const data = combinedRows.map((r, i) => [i + 1, r.roll, r.name, r.first ?? '', r.selection ?? '', r.annual ?? '', r.combined])
+    const wb = XLSX.utils.book_new()
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['গোল্ডেন লাইফ পাবলিক স্কুল'],
+      [`কম্বাইন্ড মেধা তালিকা — ${classNumToLabel(classNum)} · ${examYear}`],
+      headers, ...data,
+    ])
+    XLSX.utils.book_append_sheet(wb, ws, 'কম্বাইন্ড মেধা তালিকা')
+    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' })
+    const blob = new Blob([wbout], { type: 'application/octet-stream' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url; a.download = `combined_merit_class_${classNum}_${examYear}.xlsx`; a.click()
+    URL.revokeObjectURL(url)
   }
 
   const deleteSelected = async () => {
@@ -657,7 +1241,7 @@ function ResultsTab() {
         <div>
           <p className="text-xs text-neutral-500 bangla mb-2">সাল</p>
           <div className="flex gap-2 flex-wrap">{years.map(y=>(
-            <button key={y} type="button" onClick={()=>setExamYear(y)}
+            <button key={y} type="button" onClick={()=>{setExamYear(y);setCombinedRows([]);setCombinedLoaded(false)}}
               className={`bangla text-sm px-4 py-1.5 rounded-xl font-medium ${examYear===y?'bg-primary-600 text-white':'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'}`}>{y}</button>
           ))}</div>
         </div>
@@ -671,7 +1255,7 @@ function ResultsTab() {
         <div>
           <p className="text-xs text-neutral-500 bangla mb-2">শ্রেণি</p>
           <div className="flex gap-2 flex-wrap">{classList.map(c=>(
-            <button key={c} type="button" onClick={()=>{setClassNum(c);setFile(null);setPreview([]);setViewData([]);setSelectedIds(new Set())}}
+            <button key={c} type="button" onClick={()=>{setClassNum(c);setFile(null);setPreview([]);setViewData([]);setSelectedIds(new Set());setCombinedRows([]);setCombinedLoaded(false)}}
               className={`bangla text-sm px-4 py-1.5 rounded-xl font-medium ${classNum===c?'bg-gold-500 text-white':'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'}`}>
               {classLabels[c]||c}
             </button>
@@ -686,6 +1270,9 @@ function ResultsTab() {
         </button>
         <button onClick={()=>{setActiveTab('view');loadViewData()}} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium bangla transition-colors ${activeTab==='view'?'bg-primary-600 text-white':'bg-white border border-neutral-200 text-neutral-600'}`}>
           <Eye size={15}/> দেখুন ও সম্পাদনা
+        </button>
+        <button onClick={()=>{setActiveTab('combined');loadCombined()}} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium bangla transition-colors ${activeTab==='combined'?'bg-primary-600 text-white':'bg-white border border-neutral-200 text-neutral-600'}`}>
+          <Trophy size={15}/> কম্বাইন্ড মেধা তালিকা
         </button>
       </div>
 
@@ -834,6 +1421,78 @@ function ResultsTab() {
               </div>
               <div className="px-4 py-2.5 bg-neutral-50 border-t border-neutral-200 text-xs text-neutral-500 bangla">
                 মোট {filtered.length} জন | নির্বাচিত {selectedIds.size} জন
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* COMBINED MERIT TAB */}
+      {activeTab === 'combined' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-xl border border-neutral-200 p-4 flex flex-wrap items-center gap-3">
+            <p className="text-sm bangla text-neutral-600">
+              <span className="font-semibold text-neutral-800">{classNumToLabel(classNum)}</span> · {toBn(examYear)} সাল —
+              প্রথম সাময়িক + নির্বাচনি + বার্ষিক মিলিয়ে মোট নম্বরের সিরিয়াল অনুযায়ী
+            </p>
+            <div className="flex-1" />
+            <button onClick={loadCombined} disabled={combinedLoading}
+              className="flex items-center gap-2 bg-primary-600 text-white px-4 py-2 rounded-xl text-sm bangla hover:bg-primary-700 disabled:bg-neutral-400">
+              <Search size={14} />{combinedLoading ? 'লোড...' : 'লোড করুন'}
+            </button>
+            <button onClick={printCombined} disabled={!combinedRows.length}
+              className="flex items-center gap-1.5 border border-primary-400 text-primary-600 px-3 py-2 rounded-xl text-xs bangla hover:bg-primary-50 disabled:opacity-40">
+              <Printer size={13} /> প্রিন্ট / PDF
+            </button>
+            <button onClick={downloadCombinedExcel} disabled={!combinedRows.length}
+              className="flex items-center gap-1.5 bg-green-600 text-white px-3 py-2 rounded-xl text-xs bangla hover:bg-green-700 disabled:opacity-40">
+              <Download size={13} /> Excel ডাউনলোড
+            </button>
+          </div>
+
+          {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm bangla">{error}</div>}
+
+          {combinedLoaded && EXAM_ORDER.filter(e => !combinedExams.includes(e)).length > 0 && (
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 bangla">
+              {EXAM_ORDER.filter(e => !combinedExams.includes(e)).join(', ')} — এই পরীক্ষার কোনো ডেটা নেই,
+              তাই কম্বাইন্ড মোটে শুধু যেসব পরীক্ষার ডেটা আছে সেগুলোই যোগ হয়েছে।
+            </p>
+          )}
+
+          {combinedLoading ? (
+            <div className="text-center py-12 text-neutral-400 bangla">লোড হচ্ছে...</div>
+          ) : combinedRows.length === 0 ? (
+            <div className="text-center py-12 text-neutral-400 bangla bg-white rounded-xl border border-neutral-200">
+              {combinedLoaded ? 'এই শ্রেণি ও সালের কোনো ফলাফল পাওয়া যায়নি' : 'লোড করুন বাটন চাপুন'}
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl border border-neutral-200 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-neutral-50 border-b border-neutral-200">
+                    <tr>
+                      {['মেধা সিরিয়াল', 'রোল', 'নাম', 'প্রথম সাময়িক মোট', 'নির্বাচনি মোট', 'বার্ষিক মোট', 'কম্বাইন্ড মোট'].map(h => (
+                        <th key={h} className="text-left px-3 py-3 font-medium text-neutral-600 bangla text-xs">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {combinedRows.map((r, i) => (
+                      <tr key={r.roll} className={`border-b border-neutral-100 hover:bg-neutral-50 ${i < 3 ? 'bg-gold-50' : ''}`}>
+                        <td className="px-3 py-2.5 bangla font-bold text-primary-700">{toBn(i + 1)}</td>
+                        <td className="px-3 py-2.5 bangla text-neutral-500">{toBn(r.roll)}</td>
+                        <td className="px-3 py-2.5 bangla font-medium">{r.name}</td>
+                        <td className="px-3 py-2.5 bangla text-center">{r.first != null ? toBn(r.first) : '—'}</td>
+                        <td className="px-3 py-2.5 bangla text-center">{r.selection != null ? toBn(r.selection) : '—'}</td>
+                        <td className="px-3 py-2.5 bangla text-center">{r.annual != null ? toBn(r.annual) : '—'}</td>
+                        <td className="px-3 py-2.5 bangla text-center font-bold text-primary-800">{toBn(r.combined)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="px-4 py-2.5 bg-neutral-50 border-t border-neutral-200 text-xs text-neutral-500 bangla">
+                মোট {toBn(combinedRows.length)} জন · মোট নম্বরের সিরিয়াল অনুযায়ী সাজানো
               </div>
             </div>
           )}
