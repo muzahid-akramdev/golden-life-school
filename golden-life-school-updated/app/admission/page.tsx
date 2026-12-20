@@ -9,34 +9,96 @@ import { SCHOOL, admissionYearBn } from '@/lib/data'
 
 const classes = ['প্লে', 'নার্সারি', 'প্রথম শ্রেণি', 'দ্বিতীয় শ্রেণি', 'তৃতীয় শ্রেণি', 'চতুর্থ শ্রেণি', 'পঞ্চম শ্রেণি', 'ষষ্ঠ শ্রেণি', 'সপ্তম শ্রেণি', 'অষ্টম শ্রেণি', 'নবম শ্রেণি', 'দশম শ্রেণি']
 
+const studentRules = [
+  'প্রত্যহ সময়ের পূর্বে বিদ্যালয়ে আগমন করা।',
+  'বিদ্যালয়ের নির্দিষ্ট পোশাক পরিধান করা।',
+  'প্রতি মাসের সকল পাওনাদি নির্দিষ্ট সময়ের মধ্যেই পরিশোধ করা।',
+  'সহপাঠক্রমিক কার্যাবলি ও জাতীয় দিবসের কর্মসূচিতে অংশগ্রহণ করা।',
+  'বিনা অনুমতিতে মোবাইল-ফোন বহন থেকে বিরত থাকা।',
+  'বিনা কারণে অনুপস্থিত না থাকা এবং সার্বিক শৃঙ্খলা বজায় রাখা।',
+]
+
+const guardianRules = [
+  'আমার সন্তানকে যথাসময়ে স্কুলে পাঠানোর জন্য সচেষ্ট থাকব।',
+  'সন্তানকে বিদ্যালয়ের পোশাক ও পরিচয়পত্র পরিধান করিয়ে বিদ্যালয়ে প্রেরণ করতে বাধ্য থাকব।',
+  'প্রতি মাসের ৫ তারিখের মধ্যে মাসিক বেতন-ভাতা প্রদানে বাধ্য থাকব।',
+]
+
+const attachments = [
+  'পাসপোর্ট সাইজ রঙিন ছবি ৩ কপি',
+  'জন্ম নিবন্ধন সনদপত্র ১ কপি',
+  'প্রশংসা পত্র / প্রত্যয়ন পত্র ১ কপি',
+  'পিতা-মাতার আইডি কার্ডের ফটোকপি ১ কপি',
+]
+
 export default function AdmissionPage() {
   const [form, setForm] = useState({
-    student_name_bn: '', student_name_en: '',
+    student_name_bn: '', student_name_en: '', birth_registration: '',
     father_name_bn: '', father_name_en: '', father_id: '',
     mother_name_bn: '', mother_name_en: '', mother_id: '',
     class_applying: '',
     roll_number: '',
-    address_permanent: '', address_current: '',
+    perm_village: '', perm_post: '', perm_upazila: '', perm_district: '',
+    curr_village: '', curr_post: '', curr_upazila: '', curr_district: '',
     dob: '', religion: '', nationality: 'বাংলাদেশী',
     father_occupation: '', mother_occupation: '',
     annual_income: '', land_area: '',
-    transport: 'হেঁটে',
+    transport: '',
     previous_school: '',
     phone_father: '', phone_mother: '',
+    guardian_name: '',
   })
+  const [sameAddress, setSameAddress] = useState(false)
+  const [studentAgree, setStudentAgree] = useState(false)
+  const [guardianAgree, setGuardianAgree] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+
+  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
+  const field = "w-full border border-neutral-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-primary-400 bangla"
+  const label = "block text-sm font-medium text-neutral-700 mb-1 bangla"
+  const legend = "font-display text-lg font-bold text-primary-800 mb-4 pb-2 border-b border-neutral-200 w-full bangla"
+
+  const addressText = (v: string, p: string, u: string, d: string) =>
+    [`গ্রাম: ${v}`, p && `ডাকঘর: ${p}`, u && `উপজেলা: ${u}`, d && `জেলা: ${d}`].filter(Boolean).join(', ')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError('')
+    const payload = {
+      student_name_bn: form.student_name_bn,
+      student_name_en: form.student_name_en,
+      birth_registration: form.birth_registration,
+      father_name_bn: form.father_name_bn,
+      father_name_en: form.father_name_en,
+      father_id: form.father_id,
+      mother_name_bn: form.mother_name_bn,
+      mother_name_en: form.mother_name_en,
+      mother_id: form.mother_id,
+      class_applying: form.class_applying,
+      roll_number: form.roll_number,
+      address_permanent: addressText(form.perm_village, form.perm_post, form.perm_upazila, form.perm_district),
+      address_current: sameAddress
+        ? addressText(form.perm_village, form.perm_post, form.perm_upazila, form.perm_district)
+        : addressText(form.curr_village, form.curr_post, form.curr_upazila, form.curr_district),
+      dob: form.dob,
+      religion: form.religion,
+      nationality: form.nationality,
+      father_occupation: form.father_occupation,
+      mother_occupation: form.mother_occupation,
+      annual_income: form.annual_income,
+      land_area: form.land_area,
+      transport: form.transport,
+      previous_school: form.previous_school,
+      phone_father: form.phone_father,
+      phone_mother: form.phone_mother,
+      guardian_name: form.guardian_name,
+      status: 'pending',
+    }
     try {
-      const { error: err } = await supabase.from('admissions').insert([{
-        ...form,
-        status: 'pending',
-      }])
+      const { error: err } = await supabase.from('admissions').insert([payload])
       if (err) throw err
       setSubmitted(true)
     } catch (err: any) {
@@ -44,10 +106,6 @@ export default function AdmissionPage() {
     }
     setLoading(false)
   }
-
-  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
-  const field = "w-full border border-neutral-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-primary-400 bangla"
-  const label = "block text-sm font-medium text-neutral-700 mb-1 bangla"
 
   if (submitted) return (
     <>
@@ -58,6 +116,7 @@ export default function AdmissionPage() {
           <h2 className="font-display text-2xl font-bold text-neutral-800 mb-3 bangla">আবেদন সম্পন্ন!</h2>
           <p className="text-neutral-600 bangla leading-relaxed mb-6">
             আপনার ভর্তির আবেদন সফলভাবে জমা হয়েছে। আমরা শীঘ্রই আপনার সাথে যোগাযোগ করব।
+            স্কুলে আসার সময় সংযুক্ত কাগজপত্র সঙ্গে আনবেন।
           </p>
           <button
             onClick={() => generateAdmissionPDF(form as any)}
@@ -74,15 +133,39 @@ export default function AdmissionPage() {
     </>
   )
 
+  const addressFields = (prefix: 'perm' | 'curr', disabled: boolean) => (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label className={label}>গ্রাম *</label>
+        <input required={!disabled} disabled={disabled} className={field} value={form[`${prefix}_village`]} onChange={e => set(`${prefix}_village`, e.target.value)} />
+      </div>
+      <div>
+        <label className={label}>ডাকঘর</label>
+        <input disabled={disabled} className={field} value={form[`${prefix}_post`]} onChange={e => set(`${prefix}_post`, e.target.value)} />
+      </div>
+      <div>
+        <label className={label}>উপজেলা</label>
+        <input disabled={disabled} className={field} value={form[`${prefix}_upazila`]} onChange={e => set(`${prefix}_upazila`, e.target.value)} />
+      </div>
+      <div>
+        <label className={label}>জেলা</label>
+        <input disabled={disabled} className={field} value={form[`${prefix}_district`]} onChange={e => set(`${prefix}_district`, e.target.value)} />
+      </div>
+    </div>
+  )
+
   return (
     <>
       <Header />
       <main className="bg-neutral-50 min-h-screen">
-        {/* Page header */}
+        {/* Page header — কাগজের ফর্মের শিরোনামের আদলে */}
         <div className="bg-gradient-to-br from-primary-800 to-primary-900 text-white py-12">
-          <div className="max-w-5xl mx-auto px-4">
-            <h1 className="font-display text-3xl font-bold mb-2 bangla">ভর্তির আবেদন ফর্ম</h1>
-            <p className="text-primary-200 bangla">গোল্ডেন লাইফ পাবলিক স্কুল — {admissionYearBn()} সালে ভর্তি</p>
+          <div className="max-w-5xl mx-auto px-4 text-center">
+            <h1 className="font-display text-3xl font-bold mb-2 bangla">গোল্ডেন লাইফ পাবলিক স্কুল</h1>
+            <p className="text-primary-200 bangla">পাইকরতলী, কাজিপুর, সিরাজগঞ্জ ◆ স্থাপিত: ২০১৫ ইং</p>
+            <p className="text-primary-200 bangla text-sm mt-1">গণপ্রজাতন্ত্রী বাংলাদেশ সরকার কর্তৃক অনুমোদিত বিদ্যালয় (কোড: ৪৫০৭৯৫)</p>
+            <p className="text-primary-200 bangla text-sm mt-1">পরিচালক: ডাঃ মোঃ আমিনুল ইসলাম, এম.বি.এস (ব্যবস্থাপনা), ডি.এইচ.এম.এস, ঢাকা</p>
+            <p className="inline-block bg-gold-500 text-white font-semibold px-5 py-1.5 rounded-full mt-4 bangla">ভর্তির আবেদন ফরম — {admissionYearBn()}</p>
           </div>
         </div>
 
@@ -93,20 +176,61 @@ export default function AdmissionPage() {
             <div className="lg:col-span-2">
               <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-neutral-200 p-8 space-y-8">
 
-                {/* Student info */}
+                {/* শিক্ষার্থীর তথ্য */}
                 <fieldset>
-                  <legend className="font-display text-lg font-bold text-primary-800 mb-4 pb-2 border-b border-neutral-200 w-full bangla">
-                    ১. ছাত্র/ছাত্রীর তথ্য
-                  </legend>
+                  <legend className={legend}>শিক্ষার্থীর তথ্য</legend>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className={label}>নাম (বাংলায়) *</label>
+                      <label className={label}>ছাত্র/ছাত্রীর নাম (বাংলায়) *</label>
                       <input required className={field} value={form.student_name_bn} onChange={e => set('student_name_bn', e.target.value)} placeholder="বাংলায় পুরো নাম" />
                     </div>
                     <div>
-                      <label className={label}>নাম (ইংরেজিতে) *</label>
+                      <label className={label}>জন্ম নিবন্ধন নম্বর</label>
+                      <input className={field} value={form.birth_registration} onChange={e => set('birth_registration', e.target.value)} placeholder="জন্ম নিবন্ধন সনদের নম্বর" />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className={label}>ছাত্র/ছাত্রীর নাম (ইংরেজিতে) *</label>
                       <input required className={field} value={form.student_name_en} onChange={e => set('student_name_en', e.target.value)} placeholder="Full name in English" />
                     </div>
+                    <div>
+                      <label className={label}>পিতা/অভিভাবকের নাম (বাংলায়) *</label>
+                      <input required className={field} value={form.father_name_bn} onChange={e => set('father_name_bn', e.target.value)} />
+                    </div>
+                    <div>
+                      <label className={label}>পিতার আইডি নম্বর</label>
+                      <input className={field} value={form.father_id} onChange={e => set('father_id', e.target.value)} />
+                    </div>
+                    <div>
+                      <label className={label}>মাতার নাম (বাংলায়) *</label>
+                      <input required className={field} value={form.mother_name_bn} onChange={e => set('mother_name_bn', e.target.value)} />
+                    </div>
+                    <div>
+                      <label className={label}>মাতার আইডি নম্বর</label>
+                      <input className={field} value={form.mother_id} onChange={e => set('mother_id', e.target.value)} />
+                    </div>
+                    <div>
+                      <label className={label}>পিতার নাম (ইংরেজিতে)</label>
+                      <input className={field} value={form.father_name_en} onChange={e => set('father_name_en', e.target.value)} />
+                    </div>
+                    <div>
+                      <label className={label}>মাতার নাম (ইংরেজিতে)</label>
+                      <input className={field} value={form.mother_name_en} onChange={e => set('mother_name_en', e.target.value)} />
+                    </div>
+                  </div>
+
+                  <p className="font-medium text-neutral-800 bangla mt-6 mb-3">স্থায়ী ঠিকানা</p>
+                  {addressFields('perm', false)}
+
+                  <div className="flex items-center justify-between mt-6 mb-3">
+                    <p className="font-medium text-neutral-800 bangla">বর্তমান ঠিকানা</p>
+                    <label className="flex items-center gap-2 text-sm text-neutral-600 bangla cursor-pointer">
+                      <input type="checkbox" checked={sameAddress} onChange={e => setSameAddress(e.target.checked)} className="w-4 h-4 accent-primary-600" />
+                      স্থায়ী ঠিকানার মতোই
+                    </label>
+                  </div>
+                  {!sameAddress && addressFields('curr', false)}
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
                     <div>
                       <label className={label}>জন্ম তারিখ *</label>
                       <input required type="date" className={field} value={form.dob} onChange={e => set('dob', e.target.value)} />
@@ -122,107 +246,98 @@ export default function AdmissionPage() {
                       <label className={label}>জাতীয়তা *</label>
                       <input required className={field} value={form.nationality} onChange={e => set('nationality', e.target.value)} />
                     </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                     <div>
-                      <label className={label}>যে শ্রেণিতে ভর্তিচ্ছু *</label>
+                      <label className={label}>পিতার পেশা</label>
+                      <input className={field} value={form.father_occupation} onChange={e => set('father_occupation', e.target.value)} />
+                    </div>
+                    <div>
+                      <label className={label}>মাতার পেশা</label>
+                      <input className={field} value={form.mother_occupation} onChange={e => set('mother_occupation', e.target.value)} />
+                    </div>
+                    <div>
+                      <label className={label}>বার্ষিক আয়</label>
+                      <input className={field} value={form.annual_income} onChange={e => set('annual_income', e.target.value)} placeholder="যেমন: ২,০০,০০০ টাকা" />
+                    </div>
+                    <div>
+                      <label className={label}>জমির পরিমাণ</label>
+                      <input className={field} value={form.land_area} onChange={e => set('land_area', e.target.value)} placeholder="যেমন: ৫০ শতাংশ" />
+                    </div>
+                    <div>
+                      <label className={label}>যে শ্রেণিতে ভর্তি ইচ্ছুক *</label>
                       <select required className={field} value={form.class_applying} onChange={e => set('class_applying', e.target.value)}>
                         <option value="">শ্রেণি নির্বাচন করুন</option>
                         {classes.map(c => <option key={c} value={c}>{c}</option>)}
                       </select>
                     </div>
-                  </div>
-                </fieldset>
-
-                {/* Father */}
-                <fieldset>
-                  <legend className="font-display text-lg font-bold text-primary-800 mb-4 pb-2 border-b border-neutral-200 w-full bangla">
-                    ২. পিতার তথ্য
-                  </legend>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className={label}>পিতার নাম (বাংলায়) *</label>
-                      <input required className={field} value={form.father_name_bn} onChange={e => set('father_name_bn', e.target.value)} />
+                      <label className={label}>যাতায়াতের মাধ্যম *</label>
+                      <div className="flex gap-6 pt-2.5">
+                        {['হেঁটে', 'গাড়িতে'].map(t => (
+                          <label key={t} className="flex items-center gap-2 text-sm text-neutral-700 bangla cursor-pointer">
+                            <input required type="radio" name="transport" checked={form.transport === t} onChange={() => set('transport', t)} className="w-4 h-4 accent-primary-600" />
+                            {t}
+                          </label>
+                        ))}
+                      </div>
                     </div>
                     <div>
-                      <label className={label}>পিতার নাম (ইংরেজিতে)</label>
-                      <input className={field} value={form.father_name_en} onChange={e => set('father_name_en', e.target.value)} />
-                    </div>
-                    <div>
-                      <label className={label}>জাতীয় পরিচয়পত্র নম্বর</label>
-                      <input className={field} value={form.father_id} onChange={e => set('father_id', e.target.value)} />
-                    </div>
-                    <div>
-                      <label className={label}>পেশা</label>
-                      <input className={field} value={form.father_occupation} onChange={e => set('father_occupation', e.target.value)} />
-                    </div>
-                    <div>
-                      <label className={label}>মোবাইল নম্বর *</label>
-                      <input required type="tel" className={field} value={form.phone_father} onChange={e => set('phone_father', e.target.value)} />
-                    </div>
-                  </div>
-                </fieldset>
-
-                {/* Mother */}
-                <fieldset>
-                  <legend className="font-display text-lg font-bold text-primary-800 mb-4 pb-2 border-b border-neutral-200 w-full bangla">
-                    ৩. মাতার তথ্য
-                  </legend>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className={label}>মাতার নাম (বাংলায়) *</label>
-                      <input required className={field} value={form.mother_name_bn} onChange={e => set('mother_name_bn', e.target.value)} />
-                    </div>
-                    <div>
-                      <label className={label}>মাতার নাম (ইংরেজিতে)</label>
-                      <input className={field} value={form.mother_name_en} onChange={e => set('mother_name_en', e.target.value)} />
-                    </div>
-                    <div>
-                      <label className={label}>জাতীয় পরিচয়পত্র নম্বর</label>
-                      <input className={field} value={form.mother_id} onChange={e => set('mother_id', e.target.value)} />
-                    </div>
-                    <div>
-                      <label className={label}>মোবাইল নম্বর *</label>
-                      <input required type="tel" className={field} value={form.phone_mother} onChange={e => set('phone_mother', e.target.value)} />
-                    </div>
-                  </div>
-                </fieldset>
-
-                {/* Address */}
-                <fieldset>
-                  <legend className="font-display text-lg font-bold text-primary-800 mb-4 pb-2 border-b border-neutral-200 w-full bangla">
-                    ৪. ঠিকানা
-                  </legend>
-                  <div className="space-y-4">
-                    <div>
-                      <label className={label}>স্থায়ী ঠিকানা *</label>
-                      <input required className={field} value={form.address_permanent} onChange={e => set('address_permanent', e.target.value)} placeholder="গ্রাম, ডাকঘর, উপজেলা, জেলা" />
-                    </div>
-                    <div>
-                      <label className={label}>বর্তমান ঠিকানা</label>
-                      <input className={field} value={form.address_current} onChange={e => set('address_current', e.target.value)} placeholder="স্থায়ীর মতো হলে একই লিখুন" />
-                    </div>
-                  </div>
-                </fieldset>
-
-                {/* Other */}
-                <fieldset>
-                  <legend className="font-display text-lg font-bold text-primary-800 mb-4 pb-2 border-b border-neutral-200 w-full bangla">
-                    ৫. অন্যান্য তথ্য
-                  </legend>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className={label}>যাতায়াতের মাধ্যম</label>
-                      <select className={field} value={form.transport} onChange={e => set('transport', e.target.value)}>
-                        <option>হেঁটে</option>
-                        <option>গাড়িতে</option>
-                        <option>রিকশায়</option>
-                        <option>অন্যান্য</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className={label}>পূর্বের বিদ্যালয়ের নাম</label>
+                      <label className={label}>পূর্বে অধ্যয়নকৃত শিক্ষাপ্রতিষ্ঠানের নাম</label>
                       <input className={field} value={form.previous_school} onChange={e => set('previous_school', e.target.value)} placeholder="না থাকলে খালি রাখুন" />
                     </div>
+                    <div>
+                      <label className={label}>পূর্বের রোল নম্বর</label>
+                      <input className={field} value={form.roll_number} onChange={e => set('roll_number', e.target.value)} />
+                    </div>
+                    <div>
+                      <label className={label}>পিতার মোবাইল নম্বর *</label>
+                      <input required type="tel" className={field} value={form.phone_father} onChange={e => set('phone_father', e.target.value)} placeholder="01XXXXXXXXX" />
+                    </div>
+                    <div>
+                      <label className={label}>মাতার মোবাইল নম্বর</label>
+                      <input type="tel" className={field} value={form.phone_mother} onChange={e => set('phone_mother', e.target.value)} placeholder="01XXXXXXXXX" />
+                    </div>
                   </div>
+                </fieldset>
+
+                {/* শিক্ষার্থীর অঙ্গীকার */}
+                <fieldset>
+                  <legend className={legend}>শিক্ষার্থীর অঙ্গীকার</legend>
+                  <p className="text-neutral-700 bangla text-sm leading-relaxed mb-3">
+                    আমি অঙ্গীকার করছি যে, অত্র প্রতিষ্ঠানের নিয়ম-কানুন জেনে এবং তা পালন করার প্রতিশ্রুতি দিয়ে অত্র প্রতিষ্ঠানে ভর্তির আবেদন করছি।
+                  </p>
+                  <ol className="space-y-1.5 text-sm text-neutral-700 bangla list-none">
+                    {studentRules.map((r, i) => (
+                      <li key={r}><span className="font-semibold text-primary-700">{['১','২','৩','৪','৫','৬'][i]}।</span> {r}</li>
+                    ))}
+                  </ol>
+                  <label className="flex items-start gap-2 mt-4 text-sm text-neutral-800 bangla cursor-pointer">
+                    <input required type="checkbox" checked={studentAgree} onChange={e => setStudentAgree(e.target.checked)} className="w-4 h-4 mt-0.5 accent-primary-600" />
+                    শিক্ষার্থী হিসেবে উপরের অঙ্গীকারে সম্মত আছি। *
+                  </label>
+                </fieldset>
+
+                {/* অভিভাবকের অঙ্গীকার */}
+                <fieldset>
+                  <legend className={legend}>পিতা/মাতা/অভিভাবকের অঙ্গীকার</legend>
+                  <div className="mb-3">
+                    <label className={label}>অভিভাবকের নাম (মোঃ/মোছাঃ) *</label>
+                    <input required className={field} value={form.guardian_name} onChange={e => set('guardian_name', e.target.value)} placeholder="অঙ্গীকারকারীর পুরো নাম" />
+                  </div>
+                  <p className="text-neutral-700 bangla text-sm leading-relaxed mb-3">
+                    আমি নিম্নলিখিত বিষয়ে অঙ্গীকার করছি যে, আমি অত্র প্রতিষ্ঠানের সকল নিয়ম-কানুন মানতে বাধ্য থাকব।
+                  </p>
+                  <ol className="space-y-1.5 text-sm text-neutral-700 bangla list-none">
+                    {guardianRules.map((r, i) => (
+                      <li key={r}><span className="font-semibold text-primary-700">{['১','২','৩'][i]}।</span> {r}</li>
+                    ))}
+                  </ol>
+                  <label className="flex items-start gap-2 mt-4 text-sm text-neutral-800 bangla cursor-pointer">
+                    <input required type="checkbox" checked={guardianAgree} onChange={e => setGuardianAgree(e.target.checked)} className="w-4 h-4 mt-0.5 accent-primary-600" />
+                    অভিভাবক হিসেবে উপরের অঙ্গীকারে সম্মত আছি। *
+                  </label>
                 </fieldset>
 
                 {error && <p className="text-red-500 text-sm bangla bg-red-50 rounded-lg px-4 py-3">{error}</p>}
@@ -240,11 +355,12 @@ export default function AdmissionPage() {
             {/* Sidebar */}
             <div className="space-y-5">
               <div className="bg-primary-50 rounded-2xl p-6 border border-primary-200">
-                <h3 className="font-bold text-primary-800 mb-3 bangla">প্রয়োজনীয় কাগজপত্র</h3>
+                <h3 className="font-bold text-primary-800 mb-3 bangla">সংযুক্তি</h3>
+                <p className="text-sm text-neutral-600 bangla mb-3">স্কুলে আসার সময় নিচের কাগজপত্র সঙ্গে আনতে হবে:</p>
                 <ul className="space-y-2 text-sm text-neutral-700 bangla">
-                  {['পাসপোর্ট সাইজ ছবি ৩ কপি','জন্ম নিবন্ধন সনদপত্র ১ কপি','প্রশংসা পত্র / প্রত্যয়ন পত্র ১ কপি','পিতামাতার আইডি কার্ডের ফটোকপি ১ কপি'].map(d => (
+                  {attachments.map(d => (
                     <li key={d} className="flex items-start gap-2">
-                      <span className="text-primary-600 mt-0.5">•</span>{d}
+                      <span className="text-primary-600 mt-0.5">☐</span>{d}
                     </li>
                   ))}
                 </ul>

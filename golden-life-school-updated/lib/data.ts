@@ -7,7 +7,7 @@ export const SCHOOL = {
   location: 'পাইকরতলী, কাজিপুর, সিরাজগঞ্জ',
   code: '৪৫০৭৯৫',
   principal: 'ডাঃ মোঃ আমিনুল ইসলাম',
-  principalQual: 'এমবিএস (ব্যবস্থাপনা)',
+  principalQual: 'এম.বি.এস (ব্যবস্থাপনা), ডি.এইচ.এম.এস, ঢাকা',
   contact: {
     phone: ['01733696477', '01761484223'],
     email: 'g.l.k.g.a.p.h.s@gmail.com',

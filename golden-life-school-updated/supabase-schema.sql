@@ -95,6 +95,8 @@ create table if not exists admissions (
   previous_school text,
   phone_father text,
   phone_mother text,
+  birth_registration text,
+  guardian_name text,
   status text check(status in ('pending','approved','rejected')) default 'pending',
   created_at timestamptz default now()
 );
