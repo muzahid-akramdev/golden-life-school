@@ -547,7 +547,7 @@ function ResultsTab() {
               <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">ক্রম</th>
               <th style="border:1px solid #d1d5db;padding:8px;text-align:left;font-size:12px">বিষয়</th>
               <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">পূর্ণমান</th>
-              <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">নৈবত্তিক</th>
+              <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">নৈর্ব্যক্তিক</th>
               <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">লিখিত</th>
               <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">মোট</th>
               <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">গ্রেড</th>
@@ -581,7 +581,7 @@ function ResultsTab() {
           <p style="font-size:10px;color:#9ca3af">[ This marksheet is computer generated ]</p>
           <div style="display:flex;justify-content:space-between;margin-top:24px;padding-top:12px;border-top:1px solid #e5e7eb">
             <div style="text-align:center"><div style="width:120px;border-bottom:1px solid #333;margin-bottom:4px"></div><div style="font-size:11px;color:#6b7280">শিক্ষার্থীর স্বাক্ষর</div></div>
-            <div style="text-align:center"><div style="width:150px;border-bottom:1px solid #333;margin-bottom:4px"></div><div style="font-size:11px;color:#6b7280">অধক্ষ্যের স্বাক্ষর ও সীলমোহর</div></div>
+            <div style="text-align:center"><div style="width:150px;border-bottom:1px solid #333;margin-bottom:4px"></div><div style="font-size:11px;color:#6b7280">অধ্যক্ষের স্বাক্ষর ও সীলমোহর</div></div>
           </div>
         </div>
       </div>`

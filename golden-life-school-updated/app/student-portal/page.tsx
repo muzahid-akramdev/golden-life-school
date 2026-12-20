@@ -289,7 +289,7 @@ export default function StudentPortal() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm mb-4">
                     <thead className="bg-neutral-50 border-b">
-                      <tr>{['বিষয়','পূর্ণমান','নৈবত্তিক','লিখিত','মোট','গ্রেড'].map(h=><th key={h} className="text-left px-3 py-2 text-neutral-600 font-medium bangla">{h}</th>)}</tr>
+                      <tr>{['বিষয়','পূর্ণমান','নৈর্ব্যক্তিক','লিখিত','মোট','গ্রেড'].map(h=><th key={h} className="text-left px-3 py-2 text-neutral-600 font-medium bangla">{h}</th>)}</tr>
                     </thead>
                     <tbody>
                       {resultData.subjects.map((s:any,i:number)=>(

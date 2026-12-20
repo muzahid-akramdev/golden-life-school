@@ -174,7 +174,7 @@ export function generatePratyayanPatra(data: {
           <div class="sig-name">ডাঃ মোঃ আমিনুল ইসলাম</div>
           <div class="sig-qual">
             এম.বি.এস (ব্যবস্থাপনা) ডিআইইএনএস, ঢাকা।<br>
-            অধক্ষ্য<br>
+            অধ্যক্ষ<br>
             (গোল্ডেন লাইফ পাবলিক স্কুল)<br>
             পাইকরতলী, কাজিপুর, সিরাজগঞ্জ।
           </div>
@@ -263,7 +263,7 @@ export function generatePrashangsaPatra(data: {
           <div class="sig-name">ডাঃ মোঃ আমিনুল ইসলাম</div>
           <div class="sig-qual">
             এম.বি.এস (ব্যবস্থাপনা) ডিআইইএনএস, ঢাকা।<br>
-            অধক্ষ্য<br>
+            অধ্যক্ষ<br>
             (গোল্ডেন লাইফ পাবলিক স্কুল)<br>
             পাইকরতলী, কাজিপুর, সিরাজগঞ্জ।
           </div>
@@ -368,7 +368,7 @@ export function generateTransferCertificate(data: {
           <div class="sig-name">ডাঃ মোঃ আমিনুল ইসলাম</div>
           <div class="sig-qual">
             এম.বি.এস (ব্যবস্থাপনা) ডিআইইএনএস, ঢাকা।<br>
-            অধক্ষ্য<br>
+            অধ্যক্ষ<br>
             (গোল্ডেন লাইফ পাবলিক স্কুল)<br>
             পাইকরতলী, কাজিপুর, সিরাজগঞ্জ।
           </div>

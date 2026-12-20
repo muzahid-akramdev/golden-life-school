@@ -53,7 +53,7 @@ function SubjectTable({ subjects }: { subjects: { name: string; full: number; mc
       <table className="w-full text-sm">
         <thead className="bg-primary-800 text-white">
           <tr>
-            {['বিষয়', 'পূর্ণমান', 'নৈবত্তিক', 'লিখিত', 'বিভাজন'].map(h => (
+            {['বিষয়', 'পূর্ণমান', 'নৈর্ব্যক্তিক', 'লিখিত', 'বিভাজন'].map(h => (
               <th key={h} className="text-left px-4 py-2.5 bangla font-medium">{h}</th>
             ))}
           </tr>
@@ -67,7 +67,7 @@ function SubjectTable({ subjects }: { subjects: { name: string; full: number; mc
               <td className="px-4 py-2.5 text-center text-neutral-600">{s.written > 0 ? s.written : '—'}</td>
               <td className="px-4 py-2.5">
                 <span className={`text-xs px-2 py-0.5 rounded-full bangla ${s.full===100?'bg-primary-100 text-primary-700':s.full===50?'bg-gold-100 text-gold-700':'bg-neutral-100 text-neutral-600'}`}>
-                  {s.full >= 100 ? '৩০+৭০' : s.full === 50 ? '২০+৩০' : s.full === 25 ? 'শুধু নৈবত্তিক' : `${s.mcq}+${s.written}`}
+                  {s.mcq > 0 && s.written > 0 ? `${s.mcq}+${s.written}` : s.mcq > 0 ? 'শুধু নৈর্ব্যক্তিক' : 'শুধু লিখিত'}
                 </span>
               </td>
             </tr>
@@ -180,7 +180,7 @@ export default function AcademicsPage() {
           {/* 6-8 subjects */}
           <section className="bg-white rounded-2xl border border-neutral-200 p-6">
             <h2 className="font-display text-xl font-bold text-neutral-800 mb-2 bangla">ষষ্ঠ — অষ্টম শ্রেণি: বিষয় ও নম্বর বিভাজন</h2>
-            <p className="text-sm text-neutral-500 bangla mb-4">১০০ নম্বরে → নৈবত্তিক ৩০ + লিখিত ৭০ | ৫০ নম্বরে → নৈবত্তিক ২০ + লিখিত ৩০</p>
+            <p className="text-sm text-neutral-500 bangla mb-4">বাংলা ২য় ও ইংরেজি ২য় পত্রে নৈর্ব্যক্তিক নেই (শুধু লিখিত) | তথ্য প্রযুক্তি ২৫ নম্বর (শুধু নৈর্ব্যক্তিক)</p>
             <SubjectTable subjects={sixToEightSubjects} />
           </section>
 
