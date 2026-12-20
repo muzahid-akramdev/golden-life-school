@@ -105,7 +105,7 @@ export default function ResultPage() {
         </table>
         <div style="padding:16px;text-align:center">
           <div style="display:inline-flex;gap:16px;margin-bottom:12px">
-            ${!result.isLowerClass ? '<div style="border:2px solid '+(result.passed?'#86efac':'#fca5a5')+';border-radius:10px;padding:8px 20px"><div style="font-size:18px;font-weight:700;color:'+(result.passed?'#16a34a':'#dc2626')+'">'+(result.passed?'উত্তীর্ণ':'অনুত্তীর্ণ')+'</div><div style="font-size:11px;color:#6b7280">ফলাফল</div></div>' : ''}
+            ${!result.isLowerClass && !result.totalOnly ? '<div style="border:2px solid '+(result.passed?'#86efac':'#fca5a5')+';border-radius:10px;padding:8px 20px"><div style="font-size:18px;font-weight:700;color:'+(result.passed?'#16a34a':'#dc2626')+'">'+(result.passed?'উত্তীর্ণ':'অনুত্তীর্ণ')+'</div><div style="font-size:11px;color:#6b7280">ফলাফল</div></div>' : ''}
             ${result.totalOnly ? `<div style="border:2px solid #93c5fd;border-radius:10px;padding:8px 20px">
               <div style="font-size:18px;font-weight:700;color:#1d4ed8">${result.totalMarks}</div>
               <div style="font-size:11px;color:#6b7280">মোট নম্বর</div>
@@ -258,7 +258,7 @@ export default function ResultPage() {
                 <div className="p-6 border-t border-neutral-200">
                   <div className="summary flex flex-wrap justify-center gap-4 mb-8">
                     {[
-                      ...(!result.isLowerClass ? [{label:'ফলাফল', value: result.passed?'উত্তীর্ণ':'অনুত্তীর্ণ', c: result.passed?'border-green-300 text-green-700':'border-red-300 text-red-700'}] : []),
+                      ...(!result.isLowerClass && !result.totalOnly ? [{label:'ফলাফল', value: result.passed?'উত্তীর্ণ':'অনুত্তীর্ণ', c: result.passed?'border-green-300 text-green-700':'border-red-300 text-red-700'}] : []),
                       ...(!result.totalOnly ? [
                         {label:'CGPA', value: result.cgpa.toFixed(2), c:'border-primary-300 text-primary-700'},
                         {label:'গ্রেড', value: result.cgpaGrade, c:'border-gold-300 text-gold-700'},

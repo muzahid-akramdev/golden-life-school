@@ -306,7 +306,7 @@ export default function StudentPortal() {
                   </table>
                   <div className="flex gap-4 flex-wrap">
                     {(resultData.totalOnly
-                      ? [{l:'ফলাফল',v:resultData.passed?'উত্তীর্ণ':'অনুত্তীর্ণ'},{l:'মোট নম্বর',v:String(resultData.totalMarks)}]
+                      ? [{l:'মোট নম্বর',v:String(resultData.totalMarks)}]
                       : [{l:'ফলাফল',v:resultData.passed?'উত্তীর্ণ':'অনুত্তীর্ণ'},{l:'CGPA',v:resultData.cgpa.toFixed(2)},{l:'গ্রেড',v:resultData.cgpaGrade}]).map(x=>(
                       <div key={x.l} className="border-2 border-primary-200 rounded-xl px-5 py-2 text-center">
                         <div className="font-bold text-xl text-primary-700">{x.v}</div>

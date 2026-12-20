@@ -565,10 +565,10 @@ function ResultsTab() {
         </table>
         <div style="padding:16px;text-align:center">
           <div style="display:inline-flex;gap:16px;margin-bottom:16px">
-            <div style="border:2px solid ${result.passed?'#86efac':'#fca5a5'};border-radius:10px;padding:8px 20px;text-align:center">
+            ${result.totalOnly ? '' : `<div style="border:2px solid ${result.passed?'#86efac':'#fca5a5'};border-radius:10px;padding:8px 20px;text-align:center">
               <div style="font-size:18px;font-weight:700;color:${result.passed?'#16a34a':'#dc2626'}">${result.passed?'উত্তীর্ণ':'অনুত্তীর্ণ'}</div>
               <div style="font-size:11px;color:#6b7280">ফলাফল</div>
-            </div>
+            </div>`}
             ${result.totalOnly ? `<div style="border:2px solid #93c5fd;border-radius:10px;padding:8px 20px;text-align:center">
               <div style="font-size:18px;font-weight:700;color:#1d4ed8">${result.totalMarks}</div>
               <div style="font-size:11px;color:#6b7280">মোট নম্বর</div>
