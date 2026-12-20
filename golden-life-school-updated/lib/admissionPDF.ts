@@ -1,15 +1,18 @@
-// Generates printable admission form HTML → triggers browser print as PDF
+// কাগজের ভর্তি ফরমের (Admission_Form_GLPS.docx) আদলে A4 প্রিন্ট/PDF
+// রং: নেভি #12306B, সোনালি #B8892B, হালকা নীল #EAF0FA, ক্রিম #FBF8F0
 
-export function generateAdmissionPDF(data: {
-  student_name_bn: string
-  student_name_en: string
-  father_name_bn: string
-  father_name_en: string
+export type AdmissionData = {
+  student_name_bn?: string
+  student_name_en?: string
+  birth_registration?: string
+  father_name_bn?: string
+  father_name_en?: string
   father_id?: string
-  mother_name_bn: string
-  mother_name_en: string
+  mother_name_bn?: string
+  mother_name_en?: string
   mother_id?: string
-  class_applying: string
+  class_applying?: string
+  roll_number?: string
   dob?: string
   religion?: string
   nationality?: string
@@ -18,123 +21,235 @@ export function generateAdmissionPDF(data: {
   phone_father?: string
   phone_mother?: string
   father_occupation?: string
+  mother_occupation?: string
+  annual_income?: string
+  land_area?: string
   transport?: string
   previous_school?: string
-}) {
-  const win = window.open('', '_blank')
-  if (!win) return
+  guardian_name?: string
+}
 
-  win.document.write(`
-<!DOCTYPE html>
+const esc = (v?: string) =>
+  (v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+const toBn = (v: string | number) =>
+  String(v).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)])
+
+const fmtDate = (iso?: string) => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return esc(iso)
+  return toBn(`${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`)
+}
+
+export function buildAdmissionHTML(data: AdmissionData) {
+  const today = fmtDate(new Date().toISOString())
+  const tick = (t: string) => (data.transport === t ? '☑' : '☐')
+  const f = (label: string, value?: string, cls = '') =>
+    `<div class="field ${cls}"><span class="lb">${label}</span><span class="val">${esc(value)}</span></div>`
+
+  return `<!DOCTYPE html>
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
-<title>ভর্তি আবেদন ফর্ম</title>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<title>ভর্তির আবেদন ফরম — ${esc(data.student_name_bn)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@700;800&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'Hind Siliguri', sans-serif; font-size: 13px; color: #000; padding: 24px; }
-  .header { text-align: center; margin-bottom: 16px; }
-  .school-name { font-size: 18px; font-weight: 700; }
-  .sub-info { font-size: 12px; color: #333; margin-top: 4px; }
-  .form-title { font-size: 16px; font-weight: 700; text-align: center; border: 2px solid #000; padding: 6px 20px; display: inline-block; margin: 12px 0; }
-  .photo-box { float: right; width: 90px; height: 110px; border: 1px solid #000; text-align: center; line-height: 110px; font-size: 11px; }
-  .field { margin: 6px 0; display: flex; align-items: flex-end; gap: 4px; }
-  .field label { white-space: nowrap; font-size: 12px; min-width: 120px; }
-  .field .line { flex: 1; border-bottom: 1px solid #000; min-width: 80px; padding-bottom: 1px; font-size: 13px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0; }
-  .section-title { font-weight: 700; margin: 12px 0 6px; border-bottom: 1px solid #333; padding-bottom: 3px; }
-  .rules { margin-top: 14px; border: 1px solid #333; padding: 8px 12px; font-size: 11px; }
-  .rules h4 { font-weight: 700; margin-bottom: 4px; }
-  .rules ol { padding-left: 18px; }
-  .rules li { margin-bottom: 2px; }
-  .sig-area { display: flex; justify-content: space-between; margin-top: 20px; }
-  .sig-line { width: 140px; border-bottom: 1px solid #000; text-align: center; padding-top: 4px; font-size: 11px; }
-  .clearfix::after { content: ''; display: block; clear: both; }
-  @media print { body { padding: 12px; } button { display: none !important; } }
+  @page { size: A4; margin: 0; }
+  html, body { background: #e8e8e8; }
+  body { font-family: 'Hind Siliguri', sans-serif; color: #1F1F1F; }
+  .page {
+    width: 210mm; height: 296mm; margin: 0 auto; background: #fff;
+    padding: 7mm 9mm;
+  }
+  .frame {
+    height: 100%; border: 2.2px solid #12306B; outline: 1px solid #12306B;
+    outline-offset: 3px; padding: 4mm 6mm 3.5mm; display: flex; flex-direction: column;
+  }
+  /* ── শিরোনাম ── */
+  .head { display: flex; gap: 4mm; align-items: flex-start; }
+  .logo { width: 21mm; height: 21mm; flex-shrink: 0; }
+  .head-mid { flex: 1; text-align: center; }
+  .school-name {
+    font-family: 'Noto Serif Bengali', serif; font-size: 25px; font-weight: 800;
+    color: #12306B; line-height: 1.15;
+  }
+  .gold-rule { border: none; border-top: 1.2px solid #B8892B; margin: 2mm 6mm 1.5mm; }
+  .addr { font-size: 13.5px; color: #12306B; font-weight: 600; }
+  .addr .diamond { color: #B8892B; }
+  .sub { font-size: 12px; margin-top: 0.6mm; }
+  .photo {
+    width: 25mm; height: 29mm; flex-shrink: 0; background: #FBF8F0;
+    border: 1.2px solid #B8892B; outline: 0.6px solid #B8892B; outline-offset: 2px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #12306B; text-align: center;
+  }
+  .photo b { font-size: 15px; }
+  .photo span { font-size: 10.5px; }
+  .double-rule { border-top: 3px solid #12306B; border-bottom: 1px solid #B8892B; height: 1.6mm; margin: 2.4mm 0 0; }
+  .form-title {
+    align-self: center; background: #12306B; color: #fff; font-size: 19px; font-weight: 700;
+    padding: 1.3mm 14mm; margin: -3mm 0 2.4mm; position: relative;
+    box-shadow: inset 0 0 0 1px #12306B, inset 0 0 0 2.5px #B8892B;
+  }
+  /* ── বিভাগ ── */
+  .sec {
+    background: #EAF0FA; border-left: 4px solid #B8892B; color: #12306B;
+    font-size: 15px; font-weight: 700; padding: 0.8mm 3mm; margin: 2.6mm 0 1.8mm;
+  }
+  .sec:first-of-type { margin-top: 0; }
+  /* ── ঘর ── */
+  .row { display: flex; gap: 5mm; }
+  .field { display: flex; align-items: flex-end; gap: 2mm; margin-bottom: 1.7mm; flex: 1; min-width: 0; }
+  .lb { color: #12306B; font-size: 12.5px; font-weight: 500; white-space: nowrap; line-height: 1.25; }
+  .val {
+    flex: 1; min-width: 12mm; border-bottom: 1px dotted #7a7a7a; font-size: 13px;
+    line-height: 1.25; padding: 0 1mm 0.4mm; min-height: 4.6mm; word-break: break-word;
+  }
+  .w-wide { flex: 1.6; } .w-narrow { flex: 0.75; }
+  .check { font-size: 13px; color: #12306B; white-space: nowrap; }
+  /* ── অঙ্গীকার ── */
+  .pledge { font-size: 12.5px; line-height: 1.45; }
+  .pledge .name-line { display: inline-block; min-width: 55mm; border-bottom: 1px dotted #7a7a7a; padding: 0 2mm; font-weight: 600; }
+  .rules { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6mm; margin-top: 1.6mm; }
+  .rules div, .rules-single div { font-size: 12.5px; line-height: 1.4; margin-bottom: 1.1mm; }
+  .rules b, .rules-single b { color: #B8892B; font-weight: 700; }
+  .sig-row { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 2.8mm; }
+  .sig { text-align: center; min-width: 48mm; }
+  .sig .line { border-bottom: 1px dotted #7a7a7a; height: 5mm; }
+  .sig .cap { color: #12306B; font-weight: 700; font-size: 12.5px; margin-top: 1mm; }
+  .date { font-size: 12.5px; color: #12306B; }
+  .date .val { display: inline-block; min-width: 32mm; }
+  /* ── সংযুক্তি + অধ্যক্ষ ── */
+  .bottom { display: flex; gap: 6mm; margin-top: auto; align-items: flex-start; }
+  .attach { flex: 1.15; }
+  .attach .sec { margin-top: 0; }
+  .attach div { font-size: 12.5px; margin-bottom: 1.3mm; }
+  .attach b { color: #B8892B; }
+  .principal {
+    flex: 1; background: #FBF8F0; border: 1px solid #B8892B; text-align: center;
+    padding: 3mm 3mm 2.5mm;
+  }
+  .principal .sig-space { height: 7mm; border-bottom: 1px dotted #b8a888; margin-bottom: 2mm; }
+  .principal .pname { color: #12306B; font-weight: 700; font-size: 14.5px; }
+  .principal .pqual { font-size: 11.5px; }
+  .principal .ptitle { color: #B8892B; font-weight: 700; font-size: 13px; margin-top: 0.8mm; }
+  .print-btn {
+    display: block; margin: 6mm auto; background: #12306B; color: #fff; border: none;
+    padding: 10px 28px; border-radius: 8px; cursor: pointer; font-size: 15px;
+    font-family: 'Hind Siliguri', sans-serif;
+  }
+  @media print {
+    html, body { background: #fff; }
+    .print-btn { display: none !important; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
 </style>
 </head>
 <body>
-<div class="clearfix">
-  <div class="photo-box">ছবি</div>
-  <div class="header">
-    <div class="school-name">গোল্ডেন লাইফ পাবলিক স্কুল</div>
-    <div class="sub-info">পাইকরতলী, কাজিপুর, সিরাজগঞ্জ | স্থাপিতঃ ২০১৫ ইং</div>
-    <div class="sub-info">গণপ্রজাতন্ত্রী বাংলাদেশ সরকার কর্তৃক অনুমোদিত | বিদ্যালয় কোডঃ ৪৫০৭৯৫</div>
-    <div class="sub-info">পরিচালকঃ ডাঃ মোঃ আমিনুল ইসলাম এম.বি.এস (ব্যবস্থাপনা)</div>
-    <div style="margin-top:8px"><div class="form-title">ভর্তি আবেদন ফর্ম</div></div>
+<div class="page"><div class="frame">
+
+  <div class="head">
+    <svg class="logo" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="50" cy="50" r="48" fill="#12306B"/>
+      <circle cx="50" cy="50" r="43" fill="none" stroke="#B8892B" stroke-width="1.5"/>
+      <rect x="28" y="38" width="21" height="32" rx="2" fill="#ffffff" opacity="0.92"/>
+      <rect x="51" y="38" width="21" height="32" rx="2" fill="#EAF0FA"/>
+      <line x1="50" y1="38" x2="50" y2="70" stroke="#12306B"/>
+      <line x1="33" y1="47" x2="46" y2="47" stroke="#12306B" opacity="0.6"/>
+      <line x1="33" y1="53" x2="46" y2="53" stroke="#12306B" opacity="0.6"/>
+      <line x1="33" y1="59" x2="46" y2="59" stroke="#12306B" opacity="0.6"/>
+      <line x1="54" y1="47" x2="67" y2="47" stroke="#12306B" opacity="0.6"/>
+      <line x1="54" y1="53" x2="67" y2="53" stroke="#12306B" opacity="0.6"/>
+      <line x1="54" y1="59" x2="67" y2="59" stroke="#12306B" opacity="0.6"/>
+      <ellipse cx="50" cy="31" rx="5" ry="7" fill="#B8892B"/>
+      <ellipse cx="50" cy="33" rx="3" ry="4" fill="#FBF8F0"/>
+      <text x="50" y="88" text-anchor="middle" fill="#FBF8F0" font-size="9" font-family="serif" font-weight="700" letter-spacing="2">GL</text>
+    </svg>
+    <div class="head-mid">
+      <div class="school-name">গোল্ডেন লাইফ পাবলিক স্কুল</div>
+      <hr class="gold-rule">
+      <div class="addr">পাইকরতলী, কাজিপুর, সিরাজগঞ্জ <span class="diamond">◆</span> স্থাপিত: ২০১৫ ইং</div>
+      <div class="sub">গণপ্রজাতন্ত্রী বাংলাদেশ সরকার কর্তৃক অনুমোদিত বিদ্যালয় (কোড: ৪৫০৭৯৫)</div>
+      <div class="sub">পরিচালক: ডাঃ মোঃ আমিনুল ইসলাম, এম.বি.এস (ব্যবস্থাপনা), ডি.এইচ.এম.এস, ঢাকা</div>
+    </div>
+    <div class="photo"><b>ছবি</b><span>পাসপোর্ট সাইজ</span></div>
   </div>
-</div>
 
-<div class="field"><label>১। ছাত্র/ছাত্রীর নামঃ (বাংলায়)</label><div class="line">${data.student_name_bn}</div></div>
-<div class="field"><label>&nbsp;&nbsp;&nbsp;ইংরেজিতেঃ</label><div class="line">${data.student_name_en}</div><label style="margin-left:8px">নিবন্ধন নম্বরঃ</label><div class="line" style="min-width:80px"></div></div>
+  <div class="double-rule"></div>
+  <div class="form-title">ভর্তির আবেদন ফরম</div>
 
-<div class="field"><label>২। পিতা/অভিভাবকের নামঃ (বাংলায়)</label><div class="line">${data.father_name_bn}</div><label style="margin-left:8px">আইডি নম্বরঃ</label><div class="line" style="min-width:80px">${data.father_id||''}</div></div>
-<div class="field"><label>&nbsp;&nbsp;&nbsp;ইংরেজিতেঃ</label><div class="line">${data.father_name_en}</div></div>
-
-<div class="field"><label>৩। মাতার নামঃ (বাংলায়)</label><div class="line">${data.mother_name_bn}</div><label style="margin-left:8px">আইডি নম্বরঃ</label><div class="line" style="min-width:80px">${data.mother_id||''}</div></div>
-<div class="field"><label>&nbsp;&nbsp;&nbsp;ইংরেজিতেঃ</label><div class="line">${data.mother_name_en}</div></div>
-
-<div class="field"><label>৪। স্থায়ী ঠিকানাঃ</label><div class="line">${data.address_permanent||''}</div></div>
-<div class="field"><label>৫। বর্তমান ঠিকানাঃ</label><div class="line">${data.address_current||''}</div></div>
-
-<div class="grid2">
-  <div class="field"><label>৬। জন্ম তারিখঃ</label><div class="line">${data.dob||''}</div></div>
-  <div class="field"><label>ধর্মঃ</label><div class="line">${data.religion||''}</div></div>
-</div>
-<div class="grid2">
-  <div class="field"><label>৭। পিতার পেশাঃ</label><div class="line">${data.father_occupation||''}</div></div>
-  <div class="field"><label>জাতীয়তাঃ</label><div class="line">${data.nationality||'বাংলাদেশী'}</div></div>
-</div>
-<div class="field"><label>৮। যে শ্রেণিতে ভর্তিচ্ছুঃ</label><div class="line">${data.class_applying}</div></div>
-<div class="field"><label>৯। যাতায়াতের মাধ্যমঃ</label><div class="line">${data.transport||'হেঁটে'}</div></div>
-<div class="field"><label>১০। পূর্বে অধ্যয়নরত শিক্ষাপ্রতিষ্ঠানের নামঃ</label><div class="line">${data.previous_school||''}</div></div>
-<div class="grid2">
-  <div class="field"><label>১১। পিতার মোবাইল নম্বরঃ</label><div class="line">${data.phone_father||''}</div></div>
-  <div class="field"><label>মাতার মোবাইল নম্বরঃ</label><div class="line">${data.phone_mother||''}</div></div>
-</div>
-
-<div class="rules">
-  <h4>শিক্ষার্থীর লক্ষ্মীয়ঃ</h4>
-  <p style="margin-bottom:6px">আমি অঙ্গীকার করছি যে, এই প্রতিষ্ঠানের নিয়ম-কানুন জেনে এবং তা পালন করার প্রতিশ্রুতি দিয়ে এই প্রতিষ্ঠানে ভর্তির আবেদন করছি।</p>
-  <h4>অঙ্গীকারঃ</h4>
-  <ol>
-    <li>প্রতাহ সমাবেশের পূর্বে বিদ্যালয়ে আগমন করা।</li>
-    <li>বিদ্যালয়ের নির্দিষ্ট পোষাক পরিধান করা।</li>
-    <li>প্রতিটি মাসের সকল পাওনাদি নির্দিষ্ট সময়ের মধ্যে পরিশোধ করা।</li>
-    <li>সহপাঠক্রমিক কার্যাবলী ও জাতীয় দিবসের কর্মসূচিতে অংশগ্রহণ করা।</li>
-    <li>বিনা অনুমতিতে বিদ্যালয় থেকে বিরত না থাকা।</li>
-    <li>বিনা কারণে অনুপস্থিত না থাকা এবং সার্বিক শৃঙ্খলা বজায় রাখা।</li>
-  </ol>
-</div>
-
-<div class="sig-area">
-  <div class="sig-line">ছাত্র/ছাত্রীর স্বাক্ষর<br>তারিখঃ __________</div>
-  <div style="text-align:right">
-    <div style="font-weight:700">ডাঃ মোঃ আমিনুল ইসলাম</div>
-    <div style="font-size:11px">এম.বি.এস (ব্যবস্থাপনা)</div>
-    <div style="font-size:11px">অধক্ষ্য</div>
-    <div style="font-size:11px">গোল্ডেন লাইফ কিডার গার্ডেন এ্যান্ড পাবলিক হাইস্কুল</div>
-    <div style="font-size:11px">পাইকরতলী, কাজিপুর, সিরাজগঞ্জ</div>
+  <div class="sec">শিক্ষার্থীর তথ্য</div>
+  <div class="row">${f('ছাত্র/ছাত্রীর নাম (বাংলায়)', data.student_name_bn, 'w-wide')}${f('নিবন্ধন নম্বর', data.birth_registration)}</div>
+  <div class="row">${f('ছাত্র/ছাত্রীর নাম (ইংরেজিতে)', data.student_name_en)}</div>
+  <div class="row">${f('পিতা/অভিভাবকের নাম (বাংলায়)', data.father_name_bn, 'w-wide')}${f('আইডি নম্বর', data.father_id)}</div>
+  <div class="row">${f('মাতার নাম (বাংলায়)', data.mother_name_bn, 'w-wide')}${f('আইডি নম্বর', data.mother_id)}</div>
+  <div class="row">${f('পিতার নাম (ইংরেজিতে)', data.father_name_en)}${f('মাতার নাম (ইংরেজিতে)', data.mother_name_en)}</div>
+  <div class="row">${f('স্থায়ী ঠিকানা:', data.address_permanent)}</div>
+  <div class="row">${f('বর্তমান ঠিকানা:', data.address_current)}</div>
+  <div class="row">${f('জন্ম তারিখ', fmtDate(data.dob))}${f('ধর্ম', data.religion, 'w-narrow')}${f('জাতীয়তা', data.nationality || 'বাংলাদেশী', 'w-narrow')}</div>
+  <div class="row">${f('পিতার পেশা', data.father_occupation)}${f('মাতার পেশা', data.mother_occupation)}</div>
+  <div class="row">${f('বার্ষিক আয়', data.annual_income)}${f('জমির পরিমাণ', data.land_area)}</div>
+  <div class="row">
+    ${f('যে শ্রেণিতে ভর্তি ইচ্ছুক', data.class_applying)}
+    <div class="field"><span class="lb">যাতায়াতের মাধ্যম</span><span class="check">${tick('হেঁটে')} হেঁটে&nbsp;&nbsp;&nbsp;${tick('গাড়িতে')} গাড়িতে</span></div>
   </div>
-</div>
+  <div class="row">${f('পূর্বে অধ্যয়নকৃত শিক্ষাপ্রতিষ্ঠানের নাম', data.previous_school, 'w-wide')}${f('রোল নম্বর', data.roll_number, 'w-narrow')}</div>
+  <div class="row">${f('পিতার মোবাইল নম্বর', data.phone_father)}${f('মাতার মোবাইল নম্বর', data.phone_mother)}</div>
 
-<div style="margin-top:16px;border:1px solid #333;padding:8px 12px;font-size:11px">
-  <h4 style="font-weight:700;margin-bottom:4px">সংযুক্তিঃ</h4>
-  <ol style="padding-left:18px">
-    <li>পাসপোর্ট সাইজ রঙিন ছবি ৩ কপি।</li>
-    <li>জন্ম নিবন্ধন সনদপত্র ১ কপি।</li>
-    <li>প্রশংসা পত্র / প্রত্যয়ন পত্র ১ কপি।</li>
-    <li>পিতা-মাতার আইডি কার্ডের ফটোকপি ১ কপি।</li>
-  </ol>
-</div>
+  <div class="sec">শিক্ষার্থীর অঙ্গীকার</div>
+  <p class="pledge">আমি অঙ্গীকার করছি যে, অত্র প্রতিষ্ঠানের নিয়ম-কানুন জেনে এবং তা পালন করার প্রতিশ্রুতি দিয়ে অত্র প্রতিষ্ঠানে ভর্তির আবেদন করছি।</p>
+  <div class="rules">
+    <div><b>১।</b> প্রত্যহ সময়ের পূর্বে বিদ্যালয়ে আগমন করা।</div>
+    <div><b>২।</b> বিদ্যালয়ের নির্দিষ্ট পোশাক পরিধান করা।</div>
+    <div><b>৩।</b> প্রতি মাসের সকল পাওনাদি নির্দিষ্ট সময়ের মধ্যেই পরিশোধ করা।</div>
+    <div><b>৪।</b> সহপাঠক্রমিক কার্যাবলি ও জাতীয় দিবসের কর্মসূচিতে অংশগ্রহণ করা।</div>
+    <div><b>৫।</b> বিনা অনুমতিতে মোবাইল-ফোন বহন থেকে বিরত থাকা।</div>
+    <div><b>৬।</b> বিনা কারণে অনুপস্থিত না থাকা এবং সার্বিক শৃঙ্খলা বজায় রাখা।</div>
+  </div>
+  <div class="sig-row">
+    <div class="date">তারিখ: <span class="val">${today}</span></div>
+    <div class="sig"><div class="line"></div><div class="cap">ছাত্র/ছাত্রীর স্বাক্ষর</div></div>
+  </div>
 
-<button onclick="window.print()" style="margin-top:16px;background:#1D5FA8;color:white;border:none;padding:10px 24px;border-radius:8px;cursor:pointer;font-size:14px;font-family:'Hind Siliguri',sans-serif">
-  🖨️ প্রিন্ট / PDF ডাউনলোড
-</button>
+  <div class="sec">পিতা/মাতা/অভিভাবকের অঙ্গীকার</div>
+  <p class="pledge">আমি মোঃ/মোছাঃ <span class="name-line">${esc(data.guardian_name)}</span> নিম্নলিখিত বিষয়ে অঙ্গীকার করছি যে, আমি অত্র প্রতিষ্ঠানের সকল নিয়ম-কানুন মানতে বাধ্য থাকব।</p>
+  <div class="rules-single" style="margin-top:1.6mm">
+    <div><b>১।</b> আমার সন্তানকে যথাসময়ে স্কুলে পাঠানোর জন্য সচেষ্ট থাকব।</div>
+    <div><b>২।</b> সন্তানকে বিদ্যালয়ের পোশাক ও পরিচয়পত্র পরিধান করিয়ে বিদ্যালয়ে প্রেরণ করতে বাধ্য থাকব।</div>
+    <div><b>৩।</b> প্রতি মাসের ৫ তারিখের মধ্যে মাসিক বেতন-ভাতা প্রদানে বাধ্য থাকব।</div>
+  </div>
+  <div class="sig-row">
+    <div class="date">তারিখ: <span class="val">${today}</span></div>
+    <div class="sig"><div class="line"></div><div class="cap">অভিভাবকের স্বাক্ষর</div></div>
+  </div>
 
+  <div class="bottom">
+    <div class="attach">
+      <div class="sec">সংযুক্তি</div>
+      <div>☐ <b>১।</b> পাসপোর্ট সাইজ রঙিন ছবি ৩ কপি</div>
+      <div>☐ <b>২।</b> জন্ম নিবন্ধন সনদপত্র ১ কপি</div>
+      <div>☐ <b>৩।</b> প্রশংসা পত্র/প্রত্যয়ন পত্র ১ কপি</div>
+      <div>☐ <b>৪।</b> পিতা-মাতার আইডি কার্ডের ফটোকপি ১ কপি</div>
+    </div>
+    <div class="principal">
+      <div class="sig-space"></div>
+      <div class="pname">ডাঃ মোঃ আমিনুল ইসলাম</div>
+      <div class="pqual">এম.বি.এস (ব্যবস্থাপনা), ডি.এইচ.এম.এস, ঢাকা</div>
+      <div class="ptitle">অধ্যক্ষ, গোল্ডেন লাইফ পাবলিক স্কুল</div>
+    </div>
+  </div>
+
+</div></div>
+<button class="print-btn" onclick="window.print()">🖨️ প্রিন্ট / PDF ডাউনলোড (A4)</button>
 </body>
-</html>
-  `)
+</html>`
+}
+
+export function generateAdmissionPDF(data: AdmissionData) {
+  const win = window.open('', '_blank')
+  if (!win) return
+  win.document.write(buildAdmissionHTML(data))
   win.document.close()
 }

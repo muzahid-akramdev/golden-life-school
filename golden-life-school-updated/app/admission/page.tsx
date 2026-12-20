@@ -52,6 +52,7 @@ export default function AdmissionPage() {
   const [studentAgree, setStudentAgree] = useState(false)
   const [guardianAgree, setGuardianAgree] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const [submittedData, setSubmittedData] = useState<any>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -100,6 +101,7 @@ export default function AdmissionPage() {
     try {
       const { error: err } = await supabase.from('admissions').insert([payload])
       if (err) throw err
+      setSubmittedData(payload)
       setSubmitted(true)
     } catch (err: any) {
       setError('সমস্যা হয়েছে। পরে চেষ্টা করুন অথবা সরাসরি স্কুলে যোগাযোগ করুন।')
@@ -119,7 +121,7 @@ export default function AdmissionPage() {
             স্কুলে আসার সময় সংযুক্ত কাগজপত্র সঙ্গে আনবেন।
           </p>
           <button
-            onClick={() => generateAdmissionPDF(form as any)}
+            onClick={() => generateAdmissionPDF(submittedData || form as any)}
             className="flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 rounded-xl font-medium bangla mx-auto transition-colors mb-4"
           >
             <Download size={16} /> আবেদন ফর্ম ডাউনলোড করুন
