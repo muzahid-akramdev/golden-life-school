@@ -7,12 +7,16 @@ import { Search, Printer, GraduationCap } from 'lucide-react'
 import { calcResult, CLASS_GROUPS, EXAM_TYPES, GRADE_COLORS } from '@/lib/grades'
 
 const currentYear = new Date().getFullYear()
-const sessions = Array.from({ length: 8 }, (_, i) => String(currentYear - 2 + i))
+// শুধু চলতি ও আগের বছর — ভবিষ্যতের সেশন নয়
+const sessions = Array.from({ length: 6 }, (_, i) => String(currentYear - i))
+const toBn = (v: string | number) => String(v).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)])
+// Object-এর সংখ্যা-key আগে চলে আসে বলে Play/Nursery শেষে পড়ে যেত — তাই নির্দিষ্ট ক্রম
+const CLASS_ORDER = ['play', 'nursery', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10']
 
 export default function ResultPage() {
   const [roll, setRoll] = useState('')
-  const [cls, setCls] = useState('9')
-  const [exam, setExam] = useState(EXAM_TYPES[1])
+  const [cls, setCls] = useState('')
+  const [exam, setExam] = useState('')
   const [session, setSession] = useState(String(currentYear))
   const [loading, setLoading] = useState(false)
   const [student, setStudent] = useState<any>(null)
@@ -25,9 +29,12 @@ export default function ResultPage() {
     setLoading(true); setNotFound(false); setStudent(null); setResult(null)
     // Restricted database function: returns only the one matching result,
     // the full results table is not publicly readable.
-    const { data } = await supabase.rpc('get_result', {
-      p_roll: Number(roll), p_class: cls, p_exam: exam, p_year: session,
+    // বাংলা সংখ্যায় রোল লিখলেও চলবে (যেমন: ৫)
+    const rollEn = roll.replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).trim()
+    const { data, error } = await supabase.rpc('get_result', {
+      p_roll: Number(rollEn), p_class: cls, p_exam: exam, p_year: session,
     })
+    if (error) { setNotFound(true); setLoading(false); return }
     const row = Array.isArray(data) ? data[0] : data
     if (!row) { setNotFound(true); setLoading(false); return }
     setStudent(row)
@@ -83,7 +90,7 @@ export default function ResultPage() {
             <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">ক্রম</th>
             <th style="border:1px solid #d1d5db;padding:8px;text-align:left;font-size:12px">বিষয়</th>
             <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">পূর্ণমান</th>
-            <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">নৈবত্তিক</th>
+            <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">নৈর্ব্যক্তিক</th>
             <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">লিখিত</th>
             <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">মোট</th>
             <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">গ্রেড</th>
@@ -111,7 +118,7 @@ export default function ResultPage() {
           <p style="font-size:10px;color:#9ca3af">[ This marksheet is computer generated ]</p>
           <div style="display:flex;justify-content:space-between;margin-top:24px;padding-top:12px;border-top:1px solid #e5e7eb">
             <div style="text-align:center"><div style="width:120px;border-bottom:1px solid #333;margin-bottom:4px"></div><div style="font-size:11px;color:#6b7280">শিক্ষার্থীর স্বাক্ষর</div></div>
-            <div style="text-align:center"><div style="width:150px;border-bottom:1px solid #333;margin-bottom:4px"></div><div style="font-size:11px;color:#6b7280">অধক্ষ্যের স্বাক্ষর ও সীলমোহর</div></div>
+            <div style="text-align:center"><div style="width:150px;border-bottom:1px solid #333;margin-bottom:4px"></div><div style="font-size:11px;color:#6b7280">অধ্যক্ষের স্বাক্ষর ও সীলমোহর</div></div>
           </div>
         </div>
       </div>
@@ -136,26 +143,38 @@ export default function ResultPage() {
           <form onSubmit={handleSearch} className="bg-white rounded-2xl border border-neutral-200 p-6 mb-8 space-y-4">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div><label className="block text-xs font-medium text-neutral-600 mb-1 bangla">রোল *</label>
-                <input required value={roll} onChange={e=>setRoll(e.target.value)} className={sel} placeholder="রোল নম্বর"/></div>
+                <input required inputMode="numeric" value={roll} onChange={e=>setRoll(e.target.value)} className={sel} placeholder="যেমন: ৫"/></div>
               <div><label className="block text-xs font-medium text-neutral-600 mb-1 bangla">শ্রেণি *</label>
                 <select required value={cls} onChange={e=>setCls(e.target.value)} className={sel}>
-                  {Object.entries(CLASS_GROUPS as any).map(([k,v]:any)=><option key={k} value={k}>{v.label}</option>)}
+                  <option value="" disabled>শ্রেণি বাছুন</option>
+                  {CLASS_ORDER.map(k=><option key={k} value={k}>{(CLASS_GROUPS as any)[k].label}</option>)}
                 </select></div>
               <div><label className="block text-xs font-medium text-neutral-600 mb-1 bangla">পরীক্ষা *</label>
                 <select required value={exam} onChange={e=>setExam(e.target.value)} className={sel}>
+                  <option value="" disabled>পরীক্ষা বাছুন</option>
                   {EXAM_TYPES.map((e:string)=><option key={e} value={e}>{e}</option>)}
                 </select></div>
               <div><label className="block text-xs font-medium text-neutral-600 mb-1 bangla">সেশন *</label>
                 <select required value={session} onChange={e=>setSession(e.target.value)} className={sel}>
-                  {sessions.map(s=><option key={s} value={s}>{s}</option>)}
+                  {sessions.map(s=><option key={s} value={s}>{toBn(s)}</option>)}
                 </select></div>
             </div>
+            <p className="text-xs text-neutral-500 bangla">রোল নম্বর বাংলা বা ইংরেজি সংখ্যায় লিখতে পারবেন (যেমন: ৫ বা 5)। ফলাফল প্রকাশের পরই এখানে দেখা যাবে।</p>
             <button type="submit" disabled={loading} className="flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-6 py-2.5 rounded-xl text-sm bangla">
               <Search size={16}/>{loading?'খোঁজা হচ্ছে...':'ফলাফল দেখুন'}
             </button>
           </form>
 
-          {notFound && <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-center bangla text-red-700">তথ্য পাওয়া যায়নি।</div>}
+          {notFound && (
+            <div className="bg-red-50 border border-red-200 rounded-xl p-6 bangla text-red-700">
+              <p className="font-semibold text-center mb-2">এই তথ্যে ফলাফল পাওয়া যায়নি।</p>
+              <ul className="text-sm space-y-1 list-disc list-inside">
+                <li>রোল নম্বর, শ্রেণি, পরীক্ষা ও সেশন ঠিক আছে কিনা আবার দেখুন।</li>
+                <li>ফলাফল এখনো প্রকাশিত না হলে এখানে দেখা যাবে না।</li>
+                <li>তবু সমস্যা হলে স্কুল অফিসে যোগাযোগ করুন: <a href="tel:01733696477" className="font-semibold underline">০১৭৩৩-৬৯৬৪৭৭</a> অথবা <a href="tel:01761484223" className="font-semibold underline">০১৭৬১-৪৮৪২২৩</a></li>
+              </ul>
+            </div>
+          )}
 
           {student && result && (
             <div>
@@ -194,7 +213,7 @@ export default function ResultPage() {
                         <th className="px-3 py-3 text-left bangla w-6">ক্রম</th>
                         <th className="px-4 py-3 text-left bangla">বিষয়</th>
                         <th className="px-3 py-3 bangla">পূর্ণমান</th>
-                        <th className="px-3 py-3 bangla">নৈবত্তিক</th>
+                        <th className="px-3 py-3 bangla">নৈর্ব্যক্তিক</th>
                         <th className="px-3 py-3 bangla">লিখিত</th>
                         <th className="px-3 py-3 bangla">মোট</th>
                         <th className="px-3 py-3 bangla">গ্রেড</th>
@@ -248,7 +267,7 @@ export default function ResultPage() {
                   <p className="text-center text-xs text-neutral-400 mb-8">[ This marksheet is computer generated ]</p>
                   <div className="sig flex justify-between items-end pt-4 border-t border-neutral-200">
                     <div className="text-center"><div className="sig-line w-32 border-b border-neutral-400 mb-1"></div><p className="text-xs text-neutral-500 bangla">শিক্ষার্থীর স্বাক্ষর</p></div>
-                    <div className="text-center"><div className="sig-line w-40 border-b border-neutral-400 mb-1"></div><p className="text-xs text-neutral-500 bangla">অধক্ষ্যের স্বাক্ষর ও সীলমোহর</p></div>
+                    <div className="text-center"><div className="sig-line w-40 border-b border-neutral-400 mb-1"></div><p className="text-xs text-neutral-500 bangla">অধ্যক্ষের স্বাক্ষর ও সীলমোহর</p></div>
                   </div>
                 </div>
               </div>
