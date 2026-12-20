@@ -521,8 +521,8 @@ function ResultsTab() {
           <td style="border:1px solid #ddd;padding:5px 8px;text-align:center;font-size:12px">${s.naib>0?s.naib:'—'}</td>
           <td style="border:1px solid #ddd;padding:5px 8px;text-align:center;font-size:12px">${s.written>0?s.written:'—'}</td>
           <td style="border:1px solid #ddd;padding:5px 8px;text-align:center;font-size:12px;font-weight:700">${s.total}</td>
-          <td style="border:1px solid #ddd;padding:5px 8px;text-align:center"><span style="background:${gc.bg};color:${gc.text};padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700">${s.grade}</span></td>
-          <td style="border:1px solid #ddd;padding:5px 8px;text-align:center;font-size:12px;font-weight:600">${s.gpa.toFixed(2)}</td>
+          ${result.totalOnly ? '' : `<td style="border:1px solid #ddd;padding:5px 8px;text-align:center"><span style="background:${gc.bg};color:${gc.text};padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700">${s.grade}</span></td>
+          <td style="border:1px solid #ddd;padding:5px 8px;text-align:center;font-size:12px;font-weight:600">${s.gpa.toFixed(2)}</td>`}
         </tr>`
       }).join('')
 
@@ -550,8 +550,8 @@ function ResultsTab() {
               <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">নৈর্ব্যক্তিক</th>
               <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">লিখিত</th>
               <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">মোট</th>
-              <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">গ্রেড</th>
-              <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">জিপিএ</th>
+              ${result.totalOnly ? '' : `<th style="border:1px solid #d1d5db;padding:8px;font-size:12px">গ্রেড</th>
+              <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">জিপিএ</th>`}
             </tr>
           </thead>
           <tbody>${subjectRows}</tbody>
@@ -559,7 +559,7 @@ function ResultsTab() {
             <tr style="background:#EFF6FF;border-top:2px solid #93c5fd">
               <td colspan="5" style="border:1px solid #ddd;padding:8px;text-align:right;font-weight:700;font-size:12px">সর্বমোট</td>
               <td style="border:1px solid #ddd;padding:8px;text-align:center;font-weight:700;font-size:13px">${result.totalMarks}</td>
-              <td colspan="2"></td>
+              ${result.totalOnly ? '' : '<td colspan="2"></td>'}
             </tr>
           </tfoot>
         </table>
@@ -569,14 +569,17 @@ function ResultsTab() {
               <div style="font-size:18px;font-weight:700;color:${result.passed?'#16a34a':'#dc2626'}">${result.passed?'উত্তীর্ণ':'অনুত্তীর্ণ'}</div>
               <div style="font-size:11px;color:#6b7280">ফলাফল</div>
             </div>
-            <div style="border:2px solid #93c5fd;border-radius:10px;padding:8px 20px;text-align:center">
+            ${result.totalOnly ? `<div style="border:2px solid #93c5fd;border-radius:10px;padding:8px 20px;text-align:center">
+              <div style="font-size:18px;font-weight:700;color:#1d4ed8">${result.totalMarks}</div>
+              <div style="font-size:11px;color:#6b7280">মোট নম্বর</div>
+            </div>` : `<div style="border:2px solid #93c5fd;border-radius:10px;padding:8px 20px;text-align:center">
               <div style="font-size:18px;font-weight:700;color:#1d4ed8">${result.cgpa.toFixed(2)}</div>
               <div style="font-size:11px;color:#6b7280">CGPA</div>
             </div>
             <div style="border:2px solid #fcd34d;border-radius:10px;padding:8px 20px;text-align:center">
               <div style="font-size:18px;font-weight:700;color:#d97706">${result.cgpaGrade}</div>
               <div style="font-size:11px;color:#6b7280">গ্রেড</div>
-            </div>
+            </div>`}
           </div>
           <p style="font-size:10px;color:#9ca3af">[ This marksheet is computer generated ]</p>
           <div style="display:flex;justify-content:space-between;margin-top:24px;padding-top:12px;border-top:1px solid #e5e7eb">

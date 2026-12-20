@@ -173,7 +173,12 @@ export const getSubjects = (classNum: string): any[] => {
   return SUBJECTS_9_10
 }
 
+// ২০২৬ সালের ফলাফল শুধু মোট নম্বরের ভিত্তিতে — GPA/গ্রেড দেখানো হয় না
+export const isTotalOnlyYear = (year: any): boolean =>
+  String(year ?? '').replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).trim() === '2026'
+
 export const calcResult = (student: any): any => {
+  const totalOnly = isTotalOnlyYear(student.exam_year ?? student.session ?? student.year)
   const subjects = getSubjects(student.class_num || '9')
   const computed = subjects.map(s => {
     const naib    = s.naib ? (Number(student[s.naib])||0) : 0
@@ -208,8 +213,9 @@ export const calcResult = (student: any): any => {
   return {
     subjects: computed, totalMarks, anyFail, cgpa,
     cgpaGrade: cgpaGrade(cgpa),
-    passed: !anyFail && cgpa >= 2,
-    isLowerClass,
+    // ২০২৬-এ পাস/ফেল শুধু বিষয়ে ফেলের উপর, CGPA-র উপর নয়
+    passed: totalOnly ? !anyFail : (!anyFail && cgpa >= 2),
+    isLowerClass, totalOnly,
   }
 }
 

@@ -55,8 +55,8 @@ export default function ResultPage() {
         <td style="border:1px solid #ddd;padding:5px 8px;text-align:center;font-size:12px">${s.naib>0?s.naib:'—'}</td>
         <td style="border:1px solid #ddd;padding:5px 8px;text-align:center;font-size:12px">${s.written>0?s.written:'—'}</td>
         <td style="border:1px solid #ddd;padding:5px 8px;text-align:center;font-size:12px;font-weight:700">${s.total}</td>
-        <td style="border:1px solid #ddd;padding:5px 8px;text-align:center"><span style="background:${gc.bg};color:${gc.text};padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700">${s.grade}</span></td>
-        <td style="border:1px solid #ddd;padding:5px 8px;text-align:center;font-size:12px;font-weight:600">${s.gpa.toFixed(2)}</td>
+        ${result.totalOnly ? '' : `<td style="border:1px solid #ddd;padding:5px 8px;text-align:center"><span style="background:${gc.bg};color:${gc.text};padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700">${s.grade}</span></td>
+        <td style="border:1px solid #ddd;padding:5px 8px;text-align:center;font-size:12px;font-weight:600">${s.gpa.toFixed(2)}</td>`}
       </tr>`
     }).join('')
     win.document.write(`<!DOCTYPE html><html lang="bn"><head>
@@ -93,27 +93,30 @@ export default function ResultPage() {
             <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">নৈর্ব্যক্তিক</th>
             <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">লিখিত</th>
             <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">মোট</th>
-            <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">গ্রেড</th>
-            <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">জিপিএ</th>
+            ${result.totalOnly ? '' : `<th style="border:1px solid #d1d5db;padding:8px;font-size:12px">গ্রেড</th>
+            <th style="border:1px solid #d1d5db;padding:8px;font-size:12px">জিপিএ</th>`}
           </tr></thead>
           <tbody>${subjectRows}</tbody>
           <tfoot><tr style="background:#EFF6FF;-webkit-print-color-adjust:exact;print-color-adjust:exact">
             <td colspan="5" style="border:1px solid #ddd;padding:8px;text-align:right;font-weight:700;font-size:12px">সর্বমোট</td>
             <td style="border:1px solid #ddd;padding:8px;text-align:center;font-weight:700;font-size:13px">${result.totalMarks}</td>
-            <td colspan="2"></td>
+            ${result.totalOnly ? '' : '<td colspan="2"></td>'}
           </tr></tfoot>
         </table>
         <div style="padding:16px;text-align:center">
           <div style="display:inline-flex;gap:16px;margin-bottom:12px">
             ${!result.isLowerClass ? '<div style="border:2px solid '+(result.passed?'#86efac':'#fca5a5')+';border-radius:10px;padding:8px 20px"><div style="font-size:18px;font-weight:700;color:'+(result.passed?'#16a34a':'#dc2626')+'">'+(result.passed?'উত্তীর্ণ':'অনুত্তীর্ণ')+'</div><div style="font-size:11px;color:#6b7280">ফলাফল</div></div>' : ''}
-            <div style="border:2px solid #93c5fd;border-radius:10px;padding:8px 20px">
+            ${result.totalOnly ? `<div style="border:2px solid #93c5fd;border-radius:10px;padding:8px 20px">
+              <div style="font-size:18px;font-weight:700;color:#1d4ed8">${result.totalMarks}</div>
+              <div style="font-size:11px;color:#6b7280">মোট নম্বর</div>
+            </div>` : `<div style="border:2px solid #93c5fd;border-radius:10px;padding:8px 20px">
               <div style="font-size:18px;font-weight:700;color:#1d4ed8">${result.cgpa.toFixed(2)}</div>
               <div style="font-size:11px;color:#6b7280">CGPA</div>
             </div>
             <div style="border:2px solid #fcd34d;border-radius:10px;padding:8px 20px">
               <div style="font-size:18px;font-weight:700;color:#d97706">${result.cgpaGrade}</div>
               <div style="font-size:11px;color:#6b7280">গ্রেড</div>
-            </div>
+            </div>`}
           </div>
           <p style="font-size:10px;color:#9ca3af">[ This marksheet is computer generated ]</p>
           <div style="display:flex;justify-content:space-between;margin-top:24px;padding-top:12px;border-top:1px solid #e5e7eb">
@@ -216,8 +219,8 @@ export default function ResultPage() {
                         <th className="px-3 py-3 bangla">নৈর্ব্যক্তিক</th>
                         <th className="px-3 py-3 bangla">লিখিত</th>
                         <th className="px-3 py-3 bangla">মোট</th>
-                        <th className="px-3 py-3 bangla">গ্রেড</th>
-                        <th className="px-3 py-3 bangla">জিপিএ</th>
+                        {!result.totalOnly && <><th className="px-3 py-3 bangla">গ্রেড</th>
+                        <th className="px-3 py-3 bangla">জিপিএ</th></>}
                       </tr>
                     </thead>
                     <tbody>
@@ -231,10 +234,12 @@ export default function ResultPage() {
                             <td className="px-3 py-3 text-center text-neutral-600">{s.naib > 0 ? s.naib : '—'}</td>
                             <td className="px-3 py-3 text-center text-neutral-600">{s.written > 0 ? s.written : '—'}</td>
                             <td className="px-3 py-3 text-center font-bold text-neutral-800">{s.total}</td>
+                            {!result.totalOnly && <>
                             <td className="px-3 py-3 text-center">
                               <span className="px-2 py-0.5 rounded text-xs font-bold" style={{background: gc.bg, color: gc.text}}>{s.grade}</span>
                             </td>
                             <td className="px-3 py-3 text-center font-semibold text-neutral-700">{s.gpa.toFixed(2)}</td>
+                            </>}
                           </tr>
                         )
                       })}
@@ -243,7 +248,7 @@ export default function ResultPage() {
                       <tr>
                         <td colSpan={5} className="px-4 py-3 text-right font-bold text-primary-800 bangla">সর্বমোট</td>
                         <td className="px-3 py-3 text-center font-bold text-primary-800">{result.totalMarks}</td>
-                        <td colSpan={2}></td>
+                        {!result.totalOnly && <td colSpan={2}></td>}
                       </tr>
                     </tfoot>
                   </table>
@@ -254,9 +259,11 @@ export default function ResultPage() {
                   <div className="summary flex flex-wrap justify-center gap-4 mb-8">
                     {[
                       ...(!result.isLowerClass ? [{label:'ফলাফল', value: result.passed?'উত্তীর্ণ':'অনুত্তীর্ণ', c: result.passed?'border-green-300 text-green-700':'border-red-300 text-red-700'}] : []),
-                      {label:'CGPA', value: result.cgpa.toFixed(2), c:'border-primary-300 text-primary-700'},
-                      {label:'গ্রেড', value: result.cgpaGrade, c:'border-gold-300 text-gold-700'},
-                      {label:'মোট নম্বর', value: String(result.totalMarks), c:'border-neutral-300 text-neutral-700'},
+                      ...(!result.totalOnly ? [
+                        {label:'CGPA', value: result.cgpa.toFixed(2), c:'border-primary-300 text-primary-700'},
+                        {label:'গ্রেড', value: result.cgpaGrade, c:'border-gold-300 text-gold-700'},
+                      ] : []),
+                      {label:'মোট নম্বর', value: String(result.totalMarks), c: result.totalOnly ? 'border-primary-300 text-primary-700' : 'border-neutral-300 text-neutral-700'},
                     ].map(item => (
                       <div key={item.label} className={`box border-2 rounded-xl px-6 py-3 text-center ${item.c}`}>
                         <div className="text-2xl font-bold">{item.value}</div>
