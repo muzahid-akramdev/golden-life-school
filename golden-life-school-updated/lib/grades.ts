@@ -60,8 +60,8 @@ export const SUBJECTS_1 = [
   { key:'bangla',    label:'বাংলা',              naib:null, written:'bangla1_written',  type:1, max:100 },
   { key:'english',   label:'ইংরেজি',             naib:null, written:'english1',         type:1, max:100 },
   { key:'math',      label:'গণিত',               naib:null, written:'math_written',     type:1, max:100 },
-  { key:'poribesh',  label:'পরিবেশ পরিচিতি',    naib:null, written:'science_written',  type:2, max:50  },
-  { key:'islam',     label:'ধর্ম',               naib:null, written:'islam_written',    type:2, max:50  },
+  { key:'poribesh',  label:'পরিবেশ পরিচিতি',    naib:null, written:'science_written',  type:1, max:100 },
+  { key:'islam',     label:'ধর্ম',               naib:null, written:'islam_written',    type:1, max:100 },
   { key:'gk',        label:'সাধারণ জ্ঞান',       naib:null, written:'krishi_written',   type:2, max:50  },
   { key:'drawing',   label:'ছবি অংকন',          naib:null, written:'bgst_written',     type:2, max:50  },
 ]
@@ -87,9 +87,9 @@ export const SUBJECTS_2 = [
 // 100 / 100 / 100/ 100/ 100  / 100   / 100                     / 100 / 50        / 50           / 50
 export const SUBJECTS_3 = [
   { key:'bangla1',   label:'বাংলা প্রথম পত্র',          naib:null, written:'bangla1_written',  type:1, max:100 },
-  { key:'bangla2',   label:'বাংলা দ্বিতীয় পত্র',       naib:null, written:'bangla2_written',  type:2, max:50  },
+  { key:'bangla2',   label:'বাংলা দ্বিতীয় পত্র',       naib:null, written:'bangla2_written',  type:1, max:100 },
   { key:'english1',  label:'ইংরেজি প্রথম পত্র',         naib:null, written:'english1',         type:1, max:100 },
-  { key:'english2',  label:'ইংরেজি দ্বিতীয় পত্র',      naib:null, written:'english2',         type:2, max:50  },
+  { key:'english2',  label:'ইংরেজি দ্বিতীয় পত্র',      naib:null, written:'english2',         type:1, max:100 },
   { key:'math',      label:'গণিত',                       naib:null, written:'math_written',     type:1, max:100 },
   { key:'science',   label:'বিজ্ঞান',                    naib:null, written:'science_written',  type:1, max:100 },
   { key:'bgst',      label:'বাংলাদেশ ও বিশ্বপরিচয়',   naib:null, written:'bgst_written',     type:1, max:100 },
@@ -104,9 +104,9 @@ export const SUBJECTS_3 = [
 // 100 / 50  / 100/ 50 / 100  / 100   / 100                     / 100 / 50        / 50           / 50
 export const SUBJECTS_4 = [
   { key:'bangla1',   label:'বাংলা প্রথম পত্র',          naib:null, written:'bangla1_written',  type:1, max:100 },
-  { key:'bangla2',   label:'বাংলা দ্বিতীয় পত্র',       naib:null, written:'bangla2_written',  type:2, max:50  },
+  { key:'bangla2',   label:'বাংলা দ্বিতীয় পত্র',       naib:null, written:'bangla2_written',  type:1, max:100 },
   { key:'english1',  label:'ইংরেজি প্রথম পত্র',         naib:null, written:'english1',         type:1, max:100 },
-  { key:'english2',  label:'ইংরেজি দ্বিতীয় পত্র',      naib:null, written:'english2',         type:2, max:50  },
+  { key:'english2',  label:'ইংরেজি দ্বিতীয় পত্র',      naib:null, written:'english2',         type:1, max:100 },
   { key:'math',      label:'গণিত',                       naib:null, written:'math_written',     type:1, max:100 },
   { key:'science',   label:'বিজ্ঞান',                    naib:null, written:'science_written',  type:1, max:100 },
   { key:'bgst',      label:'বাংলাদেশ ও বিশ্বপরিচয়',   naib:null, written:'bgst_written',     type:1, max:100 },
