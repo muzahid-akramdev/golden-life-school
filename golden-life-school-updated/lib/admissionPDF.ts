@@ -44,7 +44,7 @@ const fmtDate = (iso?: string) => {
 
 export function buildAdmissionHTML(data: AdmissionData) {
   const today = fmtDate(new Date().toISOString())
-  const tick = (t: string) => (data.transport === t ? '☑' : '☐')
+  const tick = (t: string) => (data.transport === t ? '<span class="tick">✓</span>' : '☐')
   const f = (label: string, value?: string, cls = '') =>
     `<div class="field ${cls}"><span class="lb">${label}</span><span class="val">${esc(value)}</span></div>`
 
@@ -61,26 +61,26 @@ export function buildAdmissionHTML(data: AdmissionData) {
   body { font-family: 'Hind Siliguri', sans-serif; color: #1F1F1F; }
   .page {
     width: 210mm; height: 296mm; margin: 0 auto; background: #fff;
-    padding: 7mm 9mm;
+    padding: 5mm 8mm;
   }
   .frame {
     height: 100%; border: 2.2px solid #12306B; outline: 1px solid #12306B;
-    outline-offset: 3px; padding: 4mm 6mm 3.5mm; display: flex; flex-direction: column;
+    outline-offset: 3px; padding: 3.5mm 5.5mm 3mm; display: flex; flex-direction: column;
   }
   /* ── শিরোনাম ── */
   .head { display: flex; gap: 4mm; align-items: flex-start; }
-  .logo { width: 21mm; height: 21mm; flex-shrink: 0; }
+  .logo { width: 17mm; height: 17mm; flex-shrink: 0; }
   .head-mid { flex: 1; text-align: center; }
   .school-name {
-    font-family: 'Noto Serif Bengali', serif; font-size: 25px; font-weight: 800;
+    font-family: 'Noto Serif Bengali', serif; font-size: 23px; font-weight: 800;
     color: #12306B; line-height: 1.15;
   }
   .gold-rule { border: none; border-top: 1.2px solid #B8892B; margin: 2mm 6mm 1.5mm; }
-  .addr { font-size: 13.5px; color: #12306B; font-weight: 600; }
+  .addr { font-size: 12.5px; color: #12306B; font-weight: 600; }
   .addr .diamond { color: #B8892B; }
-  .sub { font-size: 12px; margin-top: 0.6mm; }
+  .sub { font-size: 11px; margin-top: 0.6mm; }
   .photo {
-    width: 25mm; height: 29mm; flex-shrink: 0; background: #FBF8F0;
+    width: 21mm; height: 20mm; flex-shrink: 0; background: #FBF8F0;
     border: 1.2px solid #B8892B; outline: 0.6px solid #B8892B; outline-offset: 2px;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     color: #12306B; text-align: center;
@@ -89,52 +89,54 @@ export function buildAdmissionHTML(data: AdmissionData) {
   .photo span { font-size: 10.5px; }
   .double-rule { border-top: 3px solid #12306B; border-bottom: 1px solid #B8892B; height: 1.6mm; margin: 2.4mm 0 0; }
   .form-title {
-    align-self: center; background: #12306B; color: #fff; font-size: 19px; font-weight: 700;
-    padding: 1.3mm 14mm; margin: -3mm 0 2.4mm; position: relative;
+    align-self: center; background: #12306B; color: #fff; font-size: 16px; font-weight: 700;
+    padding: 1.1mm 14mm; margin: -2.8mm 0 1.8mm; position: relative;
     box-shadow: inset 0 0 0 1px #12306B, inset 0 0 0 2.5px #B8892B;
   }
   /* ── বিভাগ ── */
   .sec {
     background: #EAF0FA; border-left: 4px solid #B8892B; color: #12306B;
-    font-size: 15px; font-weight: 700; padding: 0.8mm 3mm; margin: 2.6mm 0 1.8mm;
+    font-size: 13.5px; font-weight: 700; padding: 0.6mm 3mm; margin: 1.2mm 0 0.9mm;
   }
   .sec:first-of-type { margin-top: 0; }
   /* ── ঘর ── */
   .row { display: flex; gap: 5mm; }
-  .field { display: flex; align-items: flex-end; gap: 2mm; margin-bottom: 1.7mm; flex: 1; min-width: 0; }
-  .lb { color: #12306B; font-size: 12.5px; font-weight: 500; white-space: nowrap; line-height: 1.25; }
+  .field { display: flex; align-items: flex-end; gap: 2mm; margin-bottom: 0.5mm; flex: 1; min-width: 0; }
+  .lb { color: #12306B; font-size: 11.5px; font-weight: 500; white-space: nowrap; line-height: 1.25; }
   .val {
-    flex: 1; min-width: 12mm; border-bottom: 1px dotted #7a7a7a; font-size: 13px;
-    line-height: 1.25; padding: 0 1mm 0.4mm; min-height: 4.6mm; word-break: break-word;
+    flex: 1; min-width: 12mm; border-bottom: 1px dotted #7a7a7a; font-size: 12px;
+    line-height: 1.2; padding: 0 1mm 0.4mm; min-height: 3.6mm; word-break: break-word;
   }
   .w-wide { flex: 1.6; } .w-narrow { flex: 0.75; }
-  .check { font-size: 13px; color: #12306B; white-space: nowrap; }
+  .check { font-size: 12.5px; color: #12306B; white-space: nowrap; }
+  .tick { display:inline-block; width:3.6mm; height:3.6mm; line-height:3.6mm; text-align:center; border:1px solid #12306B; color:#B8892B; font-weight:700; font-size:11px; vertical-align:-0.6mm; }
   /* ── অঙ্গীকার ── */
-  .pledge { font-size: 12.5px; line-height: 1.45; }
-  .pledge .name-line { display: inline-block; min-width: 55mm; border-bottom: 1px dotted #7a7a7a; padding: 0 2mm; font-weight: 600; }
+  .pledge { font-size: 11px; line-height: 1.32; }
+  .pledge .name-line { display: inline-block; min-width: 45mm; border-bottom: 1px dotted #7a7a7a; padding: 0 2mm; font-weight: 600; }
   .rules { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6mm; margin-top: 1.6mm; }
-  .rules div, .rules-single div { font-size: 12.5px; line-height: 1.4; margin-bottom: 1.1mm; }
+  .rules div, .rules-single div { font-size: 11px; line-height: 1.28; margin-bottom: 0.45mm; }
   .rules b, .rules-single b { color: #B8892B; font-weight: 700; }
-  .sig-row { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 2.8mm; }
+  .sig-row { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 1.4mm; }
   .sig { text-align: center; min-width: 48mm; }
-  .sig .line { border-bottom: 1px dotted #7a7a7a; height: 5mm; }
+  .sig .line { border-bottom: 1px dotted #7a7a7a; height: 3mm; }
   .sig .cap { color: #12306B; font-weight: 700; font-size: 12.5px; margin-top: 1mm; }
   .date { font-size: 12.5px; color: #12306B; }
   .date .val { display: inline-block; min-width: 32mm; }
   /* ── সংযুক্তি + অধ্যক্ষ ── */
-  .bottom { display: flex; gap: 6mm; margin-top: auto; align-items: flex-start; }
-  .attach { flex: 1.15; }
+  .bottom { display: flex; gap: 5mm; margin-top: 1.5mm; align-items: flex-start; }
+  .attach { flex: 1.45; }
   .attach .sec { margin-top: 0; }
-  .attach div { font-size: 12.5px; margin-bottom: 1.3mm; }
+  .attach div { font-size: 11px; margin-bottom: 0.7mm; }
   .attach b { color: #B8892B; }
+  .attach-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 4mm; }
   .principal {
-    flex: 1; background: #FBF8F0; border: 1px solid #B8892B; text-align: center;
-    padding: 3mm 3mm 2.5mm;
+    flex: 0.85; background: #FBF8F0; border: 1px solid #B8892B; text-align: center;
+    padding: 1.8mm 3mm 1.6mm;
   }
-  .principal .sig-space { height: 7mm; border-bottom: 1px dotted #b8a888; margin-bottom: 2mm; }
-  .principal .pname { color: #12306B; font-weight: 700; font-size: 14.5px; }
+  .principal .sig-space { height: 3mm; border-bottom: 1px dotted #b8a888; margin-bottom: 2mm; }
+  .principal .pname { color: #12306B; font-weight: 700; font-size: 13.5px; }
   .principal .pqual { font-size: 11.5px; }
-  .principal .ptitle { color: #B8892B; font-weight: 700; font-size: 13px; margin-top: 0.8mm; }
+  .principal .ptitle { color: #B8892B; font-weight: 700; font-size: 12px; margin-top: 0.5mm; }
   .print-btn {
     display: block; margin: 6mm auto; background: #12306B; color: #fff; border: none;
     padding: 10px 28px; border-radius: 8px; cursor: pointer; font-size: 15px;
@@ -189,8 +191,7 @@ export function buildAdmissionHTML(data: AdmissionData) {
   <div class="row">${f('স্থায়ী ঠিকানা:', data.address_permanent)}</div>
   <div class="row">${f('বর্তমান ঠিকানা:', data.address_current)}</div>
   <div class="row">${f('জন্ম তারিখ', fmtDate(data.dob))}${f('ধর্ম', data.religion, 'w-narrow')}${f('জাতীয়তা', data.nationality || 'বাংলাদেশী', 'w-narrow')}</div>
-  <div class="row">${f('পিতার পেশা', data.father_occupation)}${f('মাতার পেশা', data.mother_occupation)}</div>
-  <div class="row">${f('বার্ষিক আয়', data.annual_income)}${f('জমির পরিমাণ', data.land_area)}</div>
+  <div class="row">${f('পিতা/মাতার পেশা', [data.father_occupation, data.mother_occupation].filter(Boolean).join(' / '))}${f('বার্ষিক আয়', data.annual_income, 'w-narrow')}${f('জমির পরিমাণ', data.land_area, 'w-narrow')}</div>
   <div class="row">
     ${f('যে শ্রেণিতে ভর্তি ইচ্ছুক', data.class_applying)}
     <div class="field"><span class="lb">যাতায়াতের মাধ্যম</span><span class="check">${tick('হেঁটে')} হেঁটে&nbsp;&nbsp;&nbsp;${tick('গাড়িতে')} গাড়িতে</span></div>
@@ -214,8 +215,8 @@ export function buildAdmissionHTML(data: AdmissionData) {
   </div>
 
   <div class="sec">পিতা/মাতা/অভিভাবকের অঙ্গীকার</div>
-  <p class="pledge">আমি মোঃ/মোছাঃ <span class="name-line">${esc(data.guardian_name)}</span> নিম্নলিখিত বিষয়ে অঙ্গীকার করছি যে, আমি অত্র প্রতিষ্ঠানের সকল নিয়ম-কানুন মানতে বাধ্য থাকব।</p>
-  <div class="rules-single" style="margin-top:1.6mm">
+  <p class="pledge">আমি মোঃ/মোছাঃ <span class="name-line">${esc(data.guardian_name)}</span> অঙ্গীকার করছি যে, অত্র প্রতিষ্ঠানের সকল নিয়ম-কানুন মানতে বাধ্য থাকব।</p>
+  <div class="rules" style="margin-top:1.2mm">
     <div><b>১।</b> আমার সন্তানকে যথাসময়ে স্কুলে পাঠানোর জন্য সচেষ্ট থাকব।</div>
     <div><b>২।</b> সন্তানকে বিদ্যালয়ের পোশাক ও পরিচয়পত্র পরিধান করিয়ে বিদ্যালয়ে প্রেরণ করতে বাধ্য থাকব।</div>
     <div><b>৩।</b> প্রতি মাসের ৫ তারিখের মধ্যে মাসিক বেতন-ভাতা প্রদানে বাধ্য থাকব।</div>
@@ -228,10 +229,12 @@ export function buildAdmissionHTML(data: AdmissionData) {
   <div class="bottom">
     <div class="attach">
       <div class="sec">সংযুক্তি</div>
-      <div>☐ <b>১।</b> পাসপোর্ট সাইজ রঙিন ছবি ৩ কপি</div>
-      <div>☐ <b>২।</b> জন্ম নিবন্ধন সনদপত্র ১ কপি</div>
-      <div>☐ <b>৩।</b> প্রশংসা পত্র/প্রত্যয়ন পত্র ১ কপি</div>
-      <div>☐ <b>৪।</b> পিতা-মাতার আইডি কার্ডের ফটোকপি ১ কপি</div>
+      <div class="attach-grid">
+        <div>☐ <b>১।</b> পাসপোর্ট সাইজ রঙিন ছবি ৩ কপি</div>
+        <div>☐ <b>২।</b> জন্ম নিবন্ধন সনদপত্র ১ কপি</div>
+        <div>☐ <b>৩।</b> প্রশংসা পত্র/প্রত্যয়ন পত্র ১ কপি</div>
+        <div>☐ <b>৪।</b> পিতা-মাতার আইডি ফটোকপি ১ কপি</div>
+      </div>
     </div>
     <div class="principal">
       <div class="sig-space"></div>
