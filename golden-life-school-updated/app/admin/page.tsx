@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
-import { SCHOOL } from '@/lib/data'
+import { SCHOOL, currentYearBn } from '@/lib/data'
 import { generateAdmissionPDF } from '@/lib/admissionPDF'
 import { generatePratyayanPatra, generatePrashangsaPatra, generateTransferCertificate } from '@/lib/certificatesPDF'
 import { calcResult, GRADE_COLORS } from '@/lib/grades'
@@ -247,7 +247,7 @@ function NoticesTab() {
 // ── Students ───────────────────────────────────────────
 function StudentsTab() {
   const [students, setStudents] = useState<any[]>([])
-  const [form, setForm] = useState({ name: '', roll: '', class: '', section: '', session: '২০২৫', father_name: '', mother_name: '', phone: '' })
+  const [form, setForm] = useState({ name: '', roll: '', class: '', section: '', session: currentYearBn(), father_name: '', mother_name: '', phone: '' })
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState('')
   const [search, setSearch] = useState('')
@@ -261,7 +261,7 @@ function StudentsTab() {
   const add = async () => {
     setLoading(true)
     const { data } = await supabase.from('students').insert([form]).select().single()
-    if (data) { setStudents(s => [...s, data]); setMsg('শিক্ষার্থী যোগ হয়েছে!'); setForm({ name: '', roll: '', class: '', section: '', session: '২০২৫', father_name: '', mother_name: '', phone: '' }) }
+    if (data) { setStudents(s => [...s, data]); setMsg('শিক্ষার্থী যোগ হয়েছে!'); setForm({ name: '', roll: '', class: '', section: '', session: currentYearBn(), father_name: '', mother_name: '', phone: '' }) }
     setLoading(false)
   }
 
@@ -283,7 +283,7 @@ function StudentsTab() {
       roll: String(r['রোল'] || r['roll'] || ''),
       class: r['শ্রেণি'] || r['class'] || '',
       section: r['বিভাগ'] || r['section'] || null,
-      session: String(r['সেশন'] || r['session'] || '২০২৫'),
+      session: String(r['সেশন'] || r['session'] || currentYearBn()),
       father_name: r['পিতার নাম'] || r['father_name'] || '',
       mother_name: r['মাতার নাম'] || r['mother_name'] || '',
       phone: String(r['ফোন'] || r['phone'] || ''),

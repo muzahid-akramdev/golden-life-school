@@ -47,3 +47,16 @@ export const NAV_LINKS = [
   { href: '/blog', label: 'সংবাদ' },
   { href: '/contact', label: 'যোগাযোগ' },
 ]
+
+// ── সাল (নিজে নিজে ঠিক হবে, প্রতি বছর বদলাতে হবে না) ──
+export const toBn = (n: number | string) =>
+  String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)])
+
+// ভর্তি সাধারণত আগের বছরের শেষ দিকে শুরু হয়:
+// অক্টোবর–ডিসেম্বরে পরের বছরের ভর্তি, বাকি সময় চলতি বছরের।
+export const admissionYear = () => {
+  const now = new Date()
+  return now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear()
+}
+export const admissionYearBn = () => toBn(admissionYear())
+export const currentYearBn = () => toBn(new Date().getFullYear())

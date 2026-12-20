@@ -6,19 +6,16 @@ import { supabase } from '@/lib/supabase'
 
 type Notice = { id: string; title: string; file_type: 'pdf' | 'image'; file_url: string; created_at: string; is_important: boolean }
 
-const mockNotices: Notice[] = [
-  { id: '1', title: '২০২৫ সালের ভর্তি বিজ্ঞপ্তি', file_type: 'pdf', file_url: '#', created_at: new Date().toISOString(), is_important: true },
-  { id: '2', title: 'প্রথম সাময়িক পরীক্ষার সময়সূচি', file_type: 'pdf', file_url: '#', created_at: new Date(Date.now() - 86400000).toISOString(), is_important: false },
-  { id: '3', title: 'বার্ষিক ক্রীড়া প্রতিযোগিতার বিজ্ঞপ্তি', file_type: 'image', file_url: '#', created_at: new Date(Date.now() - 172800000).toISOString(), is_important: false },
-]
 
 export default function NoticeSection() {
-  const [notices, setNotices] = useState<Notice[]>(mockNotices)
+  const [notices, setNotices] = useState<Notice[]>([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const fetch = async () => {
       const { data } = await supabase.from('notices').select('*').order('created_at', { ascending: false }).limit(5)
-      if (data && data.length > 0) setNotices(data as Notice[])
+      setNotices((data as Notice[]) || [])
+      setLoading(false)
     }
     fetch()
   }, [])
@@ -44,7 +41,11 @@ export default function NoticeSection() {
           </div>
 
           <div className="lg:col-span-2 space-y-3">
-            {notices.map((notice) => (
+            {loading ? (
+              <p className="text-neutral-400 bangla text-sm py-6">নোটিশ লোড হচ্ছে...</p>
+            ) : notices.length === 0 ? (
+              <p className="text-neutral-400 bangla text-sm py-6">এখনো কোনো নোটিশ প্রকাশিত হয়নি।</p>
+            ) : notices.map((notice) => (
               <a
                 key={notice.id}
                 href={notice.file_url}

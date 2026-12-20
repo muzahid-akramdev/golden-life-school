@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Menu, X, Phone, Mail, ChevronDown } from 'lucide-react'
-import { NAV_LINKS, SCHOOL } from '@/lib/data'
+import { NAV_LINKS, SCHOOL, admissionYearBn } from '@/lib/data'
 import SchoolLogo from '@/components/ui/SchoolLogo'
 
 export default function Header() {
@@ -34,7 +34,7 @@ export default function Header() {
           </div>
           <div className="flex items-center gap-4">
             <Link href="/admission" className="text-gold-400 hover:text-gold-300 font-medium bangla transition-colors">
-              ভর্তি চলছে ২০২৫ →
+              ভর্তি চলছে {admissionYearBn()} →
             </Link>
             <Link href="/result" className="text-primary-200 hover:text-white bangla transition-colors">
               ফলাফল দেখুন

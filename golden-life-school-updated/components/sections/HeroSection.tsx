@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { ArrowRight, BookOpen, Users, Award, GraduationCap } from 'lucide-react'
 import SchoolLogo from '../ui/SchoolLogo'
+import { admissionYearBn } from '@/lib/data'
 
 export default function HeroSection() {
   return (
@@ -30,7 +31,7 @@ export default function HeroSection() {
             {/* Badge */}
             <div className="inline-flex items-center gap-2 bg-gold-500/20 border border-gold-400/30 text-gold-300 px-4 py-1.5 rounded-full text-sm mb-6 bangla">
               <span className="w-2 h-2 rounded-full bg-gold-400 animate-pulse"></span>
-              ২০২৫ সালে ভর্তি চলছে
+              {admissionYearBn()} সালে ভর্তি চলছে
             </div>
 
             <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-bold leading-tight mb-4 bangla">

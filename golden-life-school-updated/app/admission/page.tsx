@@ -5,7 +5,7 @@ import Footer from '@/components/layout/Footer'
 import { supabase } from '@/lib/supabase'
 import { CheckCircle, Send, Download } from 'lucide-react'
 import { generateAdmissionPDF } from '@/lib/admissionPDF'
-import { SCHOOL } from '@/lib/data'
+import { SCHOOL, admissionYearBn } from '@/lib/data'
 
 const classes = ['প্লে', 'নার্সারি', 'প্রথম শ্রেণি', 'দ্বিতীয় শ্রেণি', 'তৃতীয় শ্রেণি', 'চতুর্থ শ্রেণি', 'পঞ্চম শ্রেণি', 'ষষ্ঠ শ্রেণি', 'সপ্তম শ্রেণি', 'অষ্টম শ্রেণি', 'নবম শ্রেণি', 'দশম শ্রেণি']
 
@@ -82,7 +82,7 @@ export default function AdmissionPage() {
         <div className="bg-gradient-to-br from-primary-800 to-primary-900 text-white py-12">
           <div className="max-w-5xl mx-auto px-4">
             <h1 className="font-display text-3xl font-bold mb-2 bangla">ভর্তির আবেদন ফর্ম</h1>
-            <p className="text-primary-200 bangla">গোল্ডেন লাইফ পাবলিক স্কুল — ২০২৫</p>
+            <p className="text-primary-200 bangla">গোল্ডেন লাইফ পাবলিক স্কুল — {admissionYearBn()} সালে ভর্তি</p>
           </div>
         </div>
 

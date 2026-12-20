@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { ArrowRight, Phone } from 'lucide-react'
-import { SCHOOL } from '@/lib/data'
+import { SCHOOL, admissionYearBn } from '@/lib/data'
 
 export default function CTASection() {
   return (
@@ -10,7 +10,7 @@ export default function CTASection() {
           আপনার সন্তানের ভবিষ্যৎ গড়ুন আমাদের সাথে
         </h2>
         <p className="text-primary-200 bangla text-lg mb-8 max-w-2xl mx-auto">
-          ২০২৫ সালে ভর্তির আবেদন চলছে। আসন সীমিত — আজই যোগাযোগ করুন।
+          {admissionYearBn()} সালে ভর্তির আবেদন চলছে। আসন সীমিত — আজই যোগাযোগ করুন।
         </p>
         <div className="flex flex-wrap justify-center gap-4">
           <Link href="/admission" className="flex items-center gap-2 bg-gold-500 hover:bg-gold-600 text-white px-7 py-4 rounded-xl font-semibold transition-colors bangla">

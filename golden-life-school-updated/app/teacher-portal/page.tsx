@@ -4,13 +4,13 @@ import Header from '@/components/layout/Header'
 import Footer from '@/components/layout/Footer'
 import { supabase } from '@/lib/supabase'
 import { LogIn, LogOut, Save, CheckCircle } from 'lucide-react'
-import { SCHOOL } from '@/lib/data'
+import { SCHOOL, toBn, currentYearBn } from '@/lib/data'
 
 type Teacher = { id: string; name: string; subjects: string[]; classes: string[] }
 type Student = { id: string; name: string; roll: string; class: string; section: string | null }
 
 const examTypes = SCHOOL.exams
-const sessions = ['২০২৫', '২০২৪', '২০২৩']
+const sessions = [0, 1, 2, 3].map(i => toBn(new Date().getFullYear() - i))
 
 export default function TeacherPortal() {
   const [email, setEmail] = useState('')
@@ -22,7 +22,7 @@ export default function TeacherPortal() {
   const [selectedClass, setSelectedClass] = useState('')
   const [selectedSubject, setSelectedSubject] = useState('')
   const [selectedExam, setSelectedExam] = useState('')
-  const [selectedSession, setSelectedSession] = useState('২০২৫')
+  const [selectedSession, setSelectedSession] = useState(currentYearBn())
   const [selectedSection, setSelectedSection] = useState('')
   const [students, setStudents] = useState<Student[]>([])
   const [marks, setMarks] = useState<Record<string, string>>({})

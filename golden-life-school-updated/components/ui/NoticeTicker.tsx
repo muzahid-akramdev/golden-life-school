@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Bell } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { admissionYearBn } from '@/lib/data'
 
 export default function NoticeTicker() {
   const [notices, setNotices] = useState<{ id: string; title: string }[]>([])
@@ -21,11 +22,7 @@ export default function NoticeTicker() {
 
   const items = notices.length > 0
     ? notices
-    : [
-        { id: '1', title: 'ভর্তি চলছে — প্লে থেকে দশম শ্রেণি পর্যন্ত আসন সীমিত' },
-        { id: '2', title: 'প্রথম সাময়িক পরীক্ষার সময়সূচি প্রকাশিত হয়েছে' },
-        { id: '3', title: 'বার্ষিক ক্রীড়া প্রতিযোগিতা আগামী মাসে অনুষ্ঠিত হবে' },
-      ]
+    : [{ id: 'admission', title: `${admissionYearBn()} সালে ভর্তি চলছে — প্লে থেকে দশম শ্রেণি` }]
 
   return (
     <div className="bg-gold-50 border-y border-gold-200 py-2">
