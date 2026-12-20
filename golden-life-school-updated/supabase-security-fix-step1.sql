@@ -8,7 +8,7 @@
 -- ── সাহায্যকারী ফাংশন ─────────────────────────
 create or replace function public.is_admin()
 returns boolean language sql stable security definer set search_path = public as $$
-  select coalesce(auth.jwt() ->> 'email', '') = 'g.l.k.g.a.p.h.s@gmail.com'
+  select coalesce(auth.jwt() ->> 'email', '') in ('g.l.k.g.a.p.h.s@gmail.com','gl.school.200@gmail.com')
 $$;
 
 create or replace function public.is_teacher()
