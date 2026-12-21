@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { CheckCircle, Send, Download } from 'lucide-react'
 import { generateAdmissionPDF } from '@/lib/admissionPDF'
 import { SCHOOL, admissionYearBn } from '@/lib/data'
+import emailjs from 'emailjs-com'
 
 const classes = ['প্লে', 'নার্সারি', 'প্রথম শ্রেণি', 'দ্বিতীয় শ্রেণি', 'তৃতীয় শ্রেণি', 'চতুর্থ শ্রেণি', 'পঞ্চম শ্রেণি', 'ষষ্ঠ শ্রেণি', 'সপ্তম শ্রেণি', 'অষ্টম শ্রেণি', 'নবম শ্রেণি', 'দশম শ্রেণি']
 
@@ -101,6 +102,29 @@ export default function AdmissionPage() {
     try {
       const { error: err } = await supabase.from('admissions').insert([payload])
       if (err) throw err
+      // স্কুলের মেইলে নতুন আবেদনের খবর পাঠানো (ব্যর্থ হলেও আবেদন জমা থাকবে)
+      try {
+        const serviceId = process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID
+        const templateId = process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID
+        const publicKey = process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY
+        if (serviceId && templateId && publicKey) {
+          await emailjs.send(serviceId, templateId, {
+            from_name: payload.student_name_bn,
+            from_phone: payload.phone_father,
+            from_email: SCHOOL.contact.email,
+            to_email: SCHOOL.contact.email,
+            message: [
+              'নতুন ভর্তি আবেদন জমা হয়েছে।',
+              `শিক্ষার্থী: ${payload.student_name_bn} (${payload.student_name_en})`,
+              `শ্রেণি: ${payload.class_applying}`,
+              `পিতা: ${payload.father_name_bn} | মোবাইল: ${payload.phone_father}`,
+              `মাতা: ${payload.mother_name_bn} | মোবাইল: ${payload.phone_mother || '-'}`,
+              `ঠিকানা: ${payload.address_current}`,
+              'বিস্তারিত অ্যাডমিন প্যানেলের ভর্তি আবেদন অংশে দেখুন।',
+            ].join('\n'),
+          }, publicKey)
+        }
+      } catch { /* মেইল না গেলেও আবেদন সফল */ }
       setSubmittedData(payload)
       setSubmitted(true)
     } catch (err: any) {
