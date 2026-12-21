@@ -290,15 +290,28 @@ function StudentsTab() {
 
   const loadStudents = async () => {
     try {
+      // অনুমোদিত ভর্তি আবেদন শিক্ষার্থী তালিকায় না উঠে থাকলে আগে বসিয়ে নেওয়া
+      let inserted: any[] = []
+      try {
+        const { data: approved } = await supabase.from('admissions')
+          .select('*').eq('status', 'approved')
+        inserted = await syncApprovedToStudents(approved || [])
+      } catch (e: any) { setErr('অনুমোদিত আবেদন শিক্ষার্থী তালিকায় বসানো যায়নি: ' + e.message) }
       const data = await fetchAllRows((from, to) =>
         supabase.from('students').select('*').range(from, to))
       setStudents(data)
-      setSessionFilter(prev => {
-        if (prev) return prev
-        const sessions = Array.from(new Set(data.map(s => s.session).filter(Boolean)))
-          .sort((a, b) => Number(bnToEn(b)) - Number(bnToEn(a)))
-        return sessions.includes(currentYearBn()) ? currentYearBn() : (sessions[0] || currentYearBn())
-      })
+      if (inserted.length) {
+        setMsg(`অনুমোদিত ${toBn(inserted.length)} জনকে শিক্ষার্থী তালিকায় বসানো হয়েছে: ` +
+          inserted.map(s => `${s.name} (${s.class}, ${s.session} সেশন, রোল ${toBn(s.roll)})`).join('; '))
+        setSessionFilter(inserted[0].session)
+      } else {
+        setSessionFilter(prev => {
+          if (prev) return prev
+          const sessions = Array.from(new Set(data.map(s => s.session).filter(Boolean)))
+            .sort((a, b) => Number(bnToEn(b)) - Number(bnToEn(a)))
+          return sessions.includes(currentYearBn()) ? currentYearBn() : (sessions[0] || currentYearBn())
+        })
+      }
     } catch (e: any) { setErr('শিক্ষার্থী লোড করা যায়নি: ' + e.message) }
   }
   useEffect(() => { loadStudents() }, [])
