@@ -85,7 +85,7 @@ export default function AdmissionPage() {
       address_current: sameAddress
         ? addressText(form.perm_village, form.perm_post, form.perm_upazila, form.perm_district)
         : addressText(form.curr_village, form.curr_post, form.curr_upazila, form.curr_district),
-      dob: form.dob,
+      dob: form.dob || null,
       religion: form.religion,
       nationality: form.nationality,
       father_occupation: form.father_occupation,
@@ -162,8 +162,8 @@ export default function AdmissionPage() {
   const addressFields = (prefix: 'perm' | 'curr', disabled: boolean) => (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div>
-        <label className={label}>গ্রাম *</label>
-        <input required={!disabled} disabled={disabled} className={field} value={form[`${prefix}_village`]} onChange={e => set(`${prefix}_village`, e.target.value)} />
+        <label className={label}>গ্রাম <span className="text-red-500">*</span></label>
+        <input disabled={disabled} className={field} value={form[`${prefix}_village`]} onChange={e => set(`${prefix}_village`, e.target.value)} />
       </div>
       <div>
         <label className={label}>ডাকঘর</label>
@@ -207,28 +207,28 @@ export default function AdmissionPage() {
                   <legend className={legend}>শিক্ষার্থীর তথ্য</legend>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className={label}>ছাত্র/ছাত্রীর নাম (বাংলায়) *</label>
-                      <input required className={field} value={form.student_name_bn} onChange={e => set('student_name_bn', e.target.value)} placeholder="বাংলায় পুরো নাম" />
+                      <label className={label}>ছাত্র/ছাত্রীর নাম (বাংলায়) <span className="text-red-500">*</span></label>
+                      <input className={field} value={form.student_name_bn} onChange={e => set('student_name_bn', e.target.value)} placeholder="বাংলায় পুরো নাম" />
                     </div>
                     <div>
                       <label className={label}>জন্ম নিবন্ধন নম্বর</label>
                       <input className={field} value={form.birth_registration} onChange={e => set('birth_registration', e.target.value)} placeholder="জন্ম নিবন্ধন সনদের নম্বর" />
                     </div>
                     <div className="md:col-span-2">
-                      <label className={label}>ছাত্র/ছাত্রীর নাম (ইংরেজিতে) *</label>
-                      <input required className={field} value={form.student_name_en} onChange={e => set('student_name_en', e.target.value)} placeholder="Full name in English" />
+                      <label className={label}>ছাত্র/ছাত্রীর নাম (ইংরেজিতে) <span className="text-red-500">*</span></label>
+                      <input className={field} value={form.student_name_en} onChange={e => set('student_name_en', e.target.value)} placeholder="Full name in English" />
                     </div>
                     <div>
-                      <label className={label}>পিতা/অভিভাবকের নাম (বাংলায়) *</label>
-                      <input required className={field} value={form.father_name_bn} onChange={e => set('father_name_bn', e.target.value)} />
+                      <label className={label}>পিতা/অভিভাবকের নাম (বাংলায়) <span className="text-red-500">*</span></label>
+                      <input className={field} value={form.father_name_bn} onChange={e => set('father_name_bn', e.target.value)} />
                     </div>
                     <div>
                       <label className={label}>পিতার আইডি নম্বর</label>
                       <input className={field} value={form.father_id} onChange={e => set('father_id', e.target.value)} />
                     </div>
                     <div>
-                      <label className={label}>মাতার নাম (বাংলায়) *</label>
-                      <input required className={field} value={form.mother_name_bn} onChange={e => set('mother_name_bn', e.target.value)} />
+                      <label className={label}>মাতার নাম (বাংলায়) <span className="text-red-500">*</span></label>
+                      <input className={field} value={form.mother_name_bn} onChange={e => set('mother_name_bn', e.target.value)} />
                     </div>
                     <div>
                       <label className={label}>মাতার আইডি নম্বর</label>
@@ -258,19 +258,19 @@ export default function AdmissionPage() {
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
                     <div>
-                      <label className={label}>জন্ম তারিখ *</label>
-                      <input required type="date" className={field} value={form.dob} onChange={e => set('dob', e.target.value)} />
+                      <label className={label}>জন্ম তারিখ <span className="text-red-500">*</span></label>
+                      <input type="date" className={field} value={form.dob} onChange={e => set('dob', e.target.value)} />
                     </div>
                     <div>
-                      <label className={label}>ধর্ম *</label>
-                      <select required className={field} value={form.religion} onChange={e => set('religion', e.target.value)}>
+                      <label className={label}>ধর্ম <span className="text-red-500">*</span></label>
+                      <select className={field} value={form.religion} onChange={e => set('religion', e.target.value)}>
                         <option value="">নির্বাচন করুন</option>
                         {['ইসলাম','হিন্দু','খ্রিস্টান','বৌদ্ধ','অন্যান্য'].map(r => <option key={r} value={r}>{r}</option>)}
                       </select>
                     </div>
                     <div>
-                      <label className={label}>জাতীয়তা *</label>
-                      <input required className={field} value={form.nationality} onChange={e => set('nationality', e.target.value)} />
+                      <label className={label}>জাতীয়তা <span className="text-red-500">*</span></label>
+                      <input className={field} value={form.nationality} onChange={e => set('nationality', e.target.value)} />
                     </div>
                   </div>
 
@@ -292,18 +292,18 @@ export default function AdmissionPage() {
                       <input className={field} value={form.land_area} onChange={e => set('land_area', e.target.value)} placeholder="যেমন: ৫০ শতাংশ" />
                     </div>
                     <div>
-                      <label className={label}>যে শ্রেণিতে ভর্তি ইচ্ছুক *</label>
-                      <select required className={field} value={form.class_applying} onChange={e => set('class_applying', e.target.value)}>
+                      <label className={label}>যে শ্রেণিতে ভর্তি ইচ্ছুক <span className="text-red-500">*</span></label>
+                      <select className={field} value={form.class_applying} onChange={e => set('class_applying', e.target.value)}>
                         <option value="">শ্রেণি নির্বাচন করুন</option>
                         {classes.map(c => <option key={c} value={c}>{c}</option>)}
                       </select>
                     </div>
                     <div>
-                      <label className={label}>যাতায়াতের মাধ্যম *</label>
+                      <label className={label}>যাতায়াতের মাধ্যম <span className="text-red-500">*</span></label>
                       <div className="flex gap-6 pt-2.5">
                         {['হেঁটে', 'গাড়িতে'].map(t => (
                           <label key={t} className="flex items-center gap-2 text-sm text-neutral-700 bangla cursor-pointer">
-                            <input required type="radio" name="transport" checked={form.transport === t} onChange={() => set('transport', t)} className="w-4 h-4 accent-primary-600" />
+                            <input type="radio" name="transport" checked={form.transport === t} onChange={() => set('transport', t)} className="w-4 h-4 accent-primary-600" />
                             {t}
                           </label>
                         ))}
@@ -318,8 +318,8 @@ export default function AdmissionPage() {
                       <input className={field} value={form.roll_number} onChange={e => set('roll_number', e.target.value)} />
                     </div>
                     <div>
-                      <label className={label}>পিতার মোবাইল নম্বর *</label>
-                      <input required type="tel" className={field} value={form.phone_father} onChange={e => set('phone_father', e.target.value)} placeholder="01XXXXXXXXX" />
+                      <label className={label}>পিতার মোবাইল নম্বর <span className="text-red-500">*</span></label>
+                      <input type="tel" className={field} value={form.phone_father} onChange={e => set('phone_father', e.target.value)} placeholder="01XXXXXXXXX" />
                     </div>
                     <div>
                       <label className={label}>মাতার মোবাইল নম্বর</label>
@@ -340,8 +340,8 @@ export default function AdmissionPage() {
                     ))}
                   </ol>
                   <label className="flex items-start gap-2 mt-4 text-sm text-neutral-800 bangla cursor-pointer">
-                    <input required type="checkbox" checked={studentAgree} onChange={e => setStudentAgree(e.target.checked)} className="w-4 h-4 mt-0.5 accent-primary-600" />
-                    শিক্ষার্থী হিসেবে উপরের অঙ্গীকারে সম্মত আছি। *
+                    <input type="checkbox" checked={studentAgree} onChange={e => setStudentAgree(e.target.checked)} className="w-4 h-4 mt-0.5 accent-primary-600" />
+                    শিক্ষার্থী হিসেবে উপরের অঙ্গীকারে সম্মত আছি। <span className="text-red-500">*</span>
                   </label>
                 </fieldset>
 
@@ -349,8 +349,8 @@ export default function AdmissionPage() {
                 <fieldset>
                   <legend className={legend}>পিতা/মাতা/অভিভাবকের অঙ্গীকার</legend>
                   <div className="mb-3">
-                    <label className={label}>অভিভাবকের নাম (মোঃ/মোছাঃ) *</label>
-                    <input required className={field} value={form.guardian_name} onChange={e => set('guardian_name', e.target.value)} placeholder="অঙ্গীকারকারীর পুরো নাম" />
+                    <label className={label}>অভিভাবকের নাম (মোঃ/মোছাঃ) <span className="text-red-500">*</span></label>
+                    <input className={field} value={form.guardian_name} onChange={e => set('guardian_name', e.target.value)} placeholder="অঙ্গীকারকারীর পুরো নাম" />
                   </div>
                   <p className="text-neutral-700 bangla text-sm leading-relaxed mb-3">
                     আমি নিম্নলিখিত বিষয়ে অঙ্গীকার করছি যে, আমি অত্র প্রতিষ্ঠানের সকল নিয়ম-কানুন মানতে বাধ্য থাকব।
@@ -361,8 +361,8 @@ export default function AdmissionPage() {
                     ))}
                   </ol>
                   <label className="flex items-start gap-2 mt-4 text-sm text-neutral-800 bangla cursor-pointer">
-                    <input required type="checkbox" checked={guardianAgree} onChange={e => setGuardianAgree(e.target.checked)} className="w-4 h-4 mt-0.5 accent-primary-600" />
-                    অভিভাবক হিসেবে উপরের অঙ্গীকারে সম্মত আছি। *
+                    <input type="checkbox" checked={guardianAgree} onChange={e => setGuardianAgree(e.target.checked)} className="w-4 h-4 mt-0.5 accent-primary-600" />
+                    অভিভাবক হিসেবে উপরের অঙ্গীকারে সম্মত আছি। <span className="text-red-500">*</span>
                   </label>
                 </fieldset>
 
