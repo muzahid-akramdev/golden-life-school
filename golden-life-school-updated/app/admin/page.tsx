@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
-import { SCHOOL, currentYearBn, toBn } from '@/lib/data'
+import { SCHOOL, admissionYearBn, currentYearBn, toBn } from '@/lib/data'
 import {
   CLASS_NUMS, EXAM_ORDER, EXAM_PRIORITY, bnToEn, classLabelIndex,
   classNumToLabel, combinedMerit, examsPresent, labelToClassNum,
@@ -303,8 +303,11 @@ function StudentsTab() {
   }
   useEffect(() => { loadStudents() }, [])
 
-  const sessions = Array.from(new Set(students.map(s => s.session).filter(Boolean)))
-    .sort((a, b) => Number(bnToEn(b)) - Number(bnToEn(a)))
+  // ভর্তি চলমান সেশন (যেমন ডিসেম্বরে ২০২৭) শিক্ষার্থী না থাকলেও তালিকায় দেখাবে
+  const sessions = Array.from(new Set([
+    ...students.map(s => s.session).filter(Boolean),
+    currentYearBn(), admissionYearBn(),
+  ])).sort((a, b) => Number(bnToEn(b)) - Number(bnToEn(a)))
   const inSession = students.filter(s => !sessionFilter || s.session === sessionFilter)
   const classCount = (c: string) => inSession.filter(s => s.class === c).length
   const filtered = inSession
@@ -1530,16 +1533,97 @@ function ResultsTab() {
 }
 
 // ── Admissions ─────────────────────────────────────────
+// আবেদন জমার সময় অনুযায়ী সেশন: অক্টোবর–ডিসেম্বরে পরের বছর, বাকি সময় চলতি বছর
+function admissionSession(app: any) {
+  const d = app?.created_at ? new Date(app.created_at) : new Date()
+  return toBn(d.getMonth() >= 9 ? d.getFullYear() + 1 : d.getFullYear())
+}
+
+// অনুমোদিত আবেদন শিক্ষার্থী তালিকায় (students) বসানো; আগেই থাকলে বাদ।
+// রোল = ওই সেশন+শ্রেণিতে পরের সিরিয়াল। ফেরত: বসানো শিক্ষার্থীদের বিবরণ।
+async function syncApprovedToStudents(approvedApps: any[]) {
+  const usable = approvedApps
+    .filter(a => a.student_name_bn && a.class_applying)
+    // টেস্ট আবেদন ভুলে অনুমোদিত হলেও শিক্ষার্থী তালিকায় যাবে না
+    .filter(a => !/টেস্ট|test/i.test(a.student_name_bn))
+    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+  if (!usable.length) return []
+  const existing = await fetchAllRows((from, to) =>
+    supabase.from('students').select('name,class,session,roll').range(from, to))
+  const existingKeys = new Set(existing.map(s => `${s.session}|${s.class}|${(s.name || '').trim()}`))
+  const maxRoll = new Map<string, number>()
+  for (const s of existing) {
+    const k = `${s.session}|${s.class}`
+    const n = Number(bnToEn(s.roll))
+    if (Number.isInteger(n) && n > 0) maxRoll.set(k, Math.max(maxRoll.get(k) || 0, n))
+  }
+  const inserted: any[] = []
+  for (const a of usable) {
+    const session = admissionSession(a)
+    const key = `${session}|${a.class_applying}|${a.student_name_bn.trim()}`
+    if (existingKeys.has(key)) continue
+    const rollKey = `${session}|${a.class_applying}`
+    const roll = (maxRoll.get(rollKey) || 0) + 1
+    const { data, error } = await supabase.from('students').insert([{
+      name: a.student_name_bn.trim(),
+      roll: String(roll),
+      class: a.class_applying,
+      section: null,
+      session,
+      father_name: a.father_name_bn || '',
+      mother_name: a.mother_name_bn || '',
+      phone: a.phone_father || a.phone_mother || '',
+    }]).select().single()
+    if (error) throw error
+    existingKeys.add(key)
+    maxRoll.set(rollKey, roll)
+    inserted.push(data)
+  }
+  return inserted
+}
+
 function AdmissionsTab() {
   const [apps, setApps] = useState<any[]>([])
-  useEffect(() => { supabase.from('admissions').select('*').order('created_at', { ascending: false }).then(({ data }) => setApps(data || [])) }, [])
-  const update = async (id: string, status: 'approved' | 'rejected') => {
-    await supabase.from('admissions').update({ status }).eq('id', id)
-    setApps(a => a.map(x => x.id === id ? { ...x, status } : x))
+  const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+  const [busyId, setBusyId] = useState('')
+  useEffect(() => {
+    (async () => {
+      const { data, error } = await supabase.from('admissions').select('*').order('created_at', { ascending: false })
+      if (error) { setErr('আবেদন লোড করা যায়নি: ' + error.message); return }
+      const list = data || []
+      setApps(list)
+      // আগে অনুমোদিত কিন্তু শিক্ষার্থী তালিকায় না ওঠা আবেদনগুলো বসিয়ে দেওয়া
+      try {
+        const inserted = await syncApprovedToStudents(list.filter(a => a.status === 'approved'))
+        if (inserted.length) {
+          setMsg(`অনুমোদিত ${toBn(inserted.length)} জনকে শিক্ষার্থী তালিকায় বসানো হয়েছে: ` +
+            inserted.map(s => `${s.name} (${s.class}, ${s.session} সেশন, রোল ${toBn(s.roll)})`).join('; '))
+        }
+      } catch (e: any) { setErr('শিক্ষার্থী তালিকায় বসানো যায়নি: ' + e.message) }
+    })()
+  }, [])
+  const update = async (app: any, status: 'approved' | 'rejected') => {
+    setBusyId(app.id); setMsg(''); setErr('')
+    try {
+      let inserted: any[] = []
+      if (status === 'approved') inserted = await syncApprovedToStudents([app])
+      const { error } = await supabase.from('admissions').update({ status }).eq('id', app.id)
+      if (error) throw error
+      setApps(a => a.map(x => x.id === app.id ? { ...x, status } : x))
+      if (status === 'approved') {
+        setMsg(inserted.length
+          ? `${inserted[0].name} অনুমোদিত হয়েছে এবং ${inserted[0].session} সেশনের ${inserted[0].class} শ্রেণিতে রোল ${toBn(inserted[0].roll)} নিয়ে শিক্ষার্থী তালিকায় ঢুকেছে।`
+          : `${app.student_name_bn} অনুমোদিত হয়েছে (শিক্ষার্থী তালিকায় আগেই ছিল)।`)
+      }
+    } catch (e: any) { setErr('কাজটি হয়নি: ' + e.message) }
+    setBusyId('')
   }
   return (
     <div>
       <h2 className="font-display text-2xl font-bold text-neutral-800 mb-6 bangla">ভর্তি আবেদন</h2>
+      {msg && <p className="mb-4 bg-green-50 border border-green-200 text-green-800 rounded-xl px-4 py-3 text-sm bangla">{msg}</p>}
+      {err && <p className="mb-4 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm bangla">{err}</p>}
       <div className="bg-white rounded-2xl border border-neutral-200 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -1562,8 +1646,8 @@ function AdmissionsTab() {
                   <td className="px-4 py-3">
                     <div className="flex gap-1">
                       {a.status === 'pending' && <>
-                        <button onClick={() => update(a.id, 'approved')} className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg"><CheckCircle size={15} /></button>
-                        <button onClick={() => update(a.id, 'rejected')} className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg"><X size={15} /></button>
+                        <button disabled={busyId === a.id} onClick={() => update(a, 'approved')} title="অনুমোদন করে শিক্ষার্থী তালিকায় বসান" className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg disabled:opacity-40"><CheckCircle size={15} /></button>
+                        <button disabled={busyId === a.id} onClick={() => update(a, 'rejected')} className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg disabled:opacity-40"><X size={15} /></button>
                       </>}
                       <button onClick={() => generateAdmissionPDF(a)} title="ডাউনলোড" className="p-1.5 text-primary-500 hover:bg-primary-50 rounded-lg"><Download size={15} /></button>
                     </div>
