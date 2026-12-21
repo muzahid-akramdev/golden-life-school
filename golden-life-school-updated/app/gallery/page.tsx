@@ -5,6 +5,7 @@ import Header from '@/components/layout/Header'
 import Footer from '@/components/layout/Footer'
 import { supabase } from '@/lib/supabase'
 import { Image as ImageIcon } from 'lucide-react'
+import { GALLERY_PHOTOS } from '@/lib/gallery'
 
 type GalleryItem = { id: string; title: string; image_url: string; category: string; created_at: string }
 
@@ -18,7 +19,9 @@ export default function GalleryPage() {
   useEffect(() => {
     const fetch = async () => {
       const { data } = await supabase.from('gallery').select('*').order('created_at', { ascending: false })
-      setItems(data as GalleryItem[] || [])
+      const dbItems = (data as GalleryItem[]) || []
+      const staticItems: GalleryItem[] = GALLERY_PHOTOS.map((p, i) => ({ id: 'static-' + i, title: p.title, image_url: p.src, category: p.category, created_at: '' }))
+      setItems([...dbItems, ...staticItems])
       setLoading(false)
     }
     fetch()

@@ -1,8 +1,10 @@
 import Link from 'next/link'
-import { ArrowRight, Image as ImageIcon } from 'lucide-react'
+import Image from 'next/image'
+import { ArrowRight } from 'lucide-react'
+import { GALLERY_PHOTOS } from '@/lib/gallery'
 
 export default function GalleryPreview() {
-  const placeholders = Array.from({ length: 6 }, (_, i) => i + 1)
+  const photos = GALLERY_PHOTOS.slice(0, 6)
   return (
     <section className="py-20 bg-neutral-50">
       <div className="max-w-7xl mx-auto px-4">
@@ -17,15 +19,11 @@ export default function GalleryPreview() {
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-          {placeholders.map((i) => (
-            <div key={i} className={`rounded-2xl bg-gradient-to-br from-primary-100 to-primary-200 flex items-center justify-center ${
-              i === 1 ? 'row-span-2 min-h-[280px]' : 'min-h-[130px]'
-            }`}>
-              <div className="text-center text-primary-400">
-                <ImageIcon size={28} className="mx-auto mb-2" />
-                <p className="text-xs bangla">ছবি শীঘ্রই আসছে</p>
-              </div>
-            </div>
+          {photos.map((photo, i) => (
+            <Link key={photo.src} href="/gallery" className={`relative rounded-2xl overflow-hidden group ${i === 0 ? 'row-span-2 min-h-[280px]' : 'min-h-[130px]'}`}>
+              <Image src={photo.src} alt={photo.title} fill sizes="(max-width: 768px) 50vw, 33vw" className="object-cover group-hover:scale-105 transition-transform duration-300" />
+              <span className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/60 to-transparent text-white text-xs bangla px-3 pb-2 pt-8">{photo.title}</span>
+            </Link>
           ))}
         </div>
       </div>
