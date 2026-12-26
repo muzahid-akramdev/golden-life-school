@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { LogOut, User, Award, Users, Send, ThumbsUp, MessageCircle, Trash2, ChevronDown, ChevronUp, UserPlus, LogIn, CheckCircle } from 'lucide-react'
 import { SCHOOL } from '@/lib/data'
 import { calcResult, CLASS_GROUPS, EXAM_TYPES } from '@/lib/grades'
+import { labelToClassNum } from '@/lib/merit'
 
 const currentYear = new Date().getFullYear()
 const sessions = Array.from({length:6},(_,i)=>String(currentYear-2+i))
@@ -144,7 +145,7 @@ export default function StudentPortal() {
     setResultLoading(true); setResultData(null)
     const rollNum = Number(String(student.roll).replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d))))
     const { data } = await supabase.rpc('get_result', {
-      p_roll: rollNum, p_class: student.class, p_exam: resultExam, p_year: resultYear,
+      p_roll: rollNum, p_class: labelToClassNum(student.class) || student.class, p_exam: resultExam, p_year: resultYear,
     })
     const row = Array.isArray(data) ? data[0] : data
     if (row) setResultData(calcResult(row))
