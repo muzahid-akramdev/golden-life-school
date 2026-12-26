@@ -69,13 +69,27 @@ export default function StudentPortal() {
     if (signupForm.password.length < 6) {
       setSignupMsg('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'); setSignupLoading(false); return
     }
+    const email = signupForm.email.trim().toLowerCase()
     // Create the login account in Supabase Auth (password stays there, hashed).
-    const { error: authErr } = await supabase.auth.signUp({ email: signupForm.email, password: signupForm.password })
-    if (authErr) { setSignupMsg('রেজিস্ট্রেশন করা যায়নি। ইমেইলটি যাচাই করে আবার চেষ্টা করুন।'); setSignupLoading(false); return }
+    const { error: authErr } = await supabase.auth.signUp({ email, password: signupForm.password })
+    if (authErr) {
+      const code = (authErr as any).code || ''
+      const reasons: Record<string, string> = {
+        email_address_invalid: 'এই ইমেইলটি গ্রহণ করা যাচ্ছে না। টেম্পোরারি/ভুয়া ইমেইল চলবে না — নিজের আসল ইমেইল (যেমন Gmail) দিন।',
+        validation_failed: 'ইমেইলটি ঠিকভাবে লেখা হয়নি। যাচাই করে আবার চেষ্টা করুন।',
+        weak_password: 'পাসওয়ার্ডটি দুর্বল। অক্ষর ও সংখ্যা মিলিয়ে আরও শক্ত পাসওয়ার্ড দিন।',
+        user_already_exists: 'এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা হয়েছে। লগইন করুন, অথবা অন্য ইমেইল দিন।',
+        email_exists: 'এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা হয়েছে। লগইন করুন, অথবা অন্য ইমেইল দিন।',
+        over_email_send_rate_limit: 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+        signup_disabled: 'এখন রেজিস্ট্রেশন বন্ধ আছে। স্কুলে যোগাযোগ করুন।',
+      }
+      setSignupMsg(reasons[code] || 'রেজিস্ট্রেশন করা যায়নি। ইমেইলটি যাচাই করে আবার চেষ্টা করুন।')
+      setSignupLoading(false); return
+    }
     // Approval request only — no password is stored in this table.
     const { error } = await supabase.from('student_signup_requests').insert([{
       name: signupForm.name, roll: signupForm.roll, class: signupForm.class,
-      session: signupForm.session, email: signupForm.email,
+      session: signupForm.session, email,
       status: 'pending'
     }])
     if (error) { setSignupMsg(error.code === '23505' ? 'এই ইমেইল আগেই রেজিস্ট্রেশন করা হয়েছে।' : 'সমস্যা হয়েছে। আবার চেষ্টা করুন।'); setSignupLoading(false); return }
