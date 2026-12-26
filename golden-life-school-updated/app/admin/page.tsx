@@ -14,7 +14,7 @@ import {
   LogIn, LogOut, Bell, Users, BookOpen, Image, FileText,
   Upload, Plus, Trash2, Eye, CheckCircle, X, Save,
   Download, UserPlus, Newspaper, Settings, Search, Award, FileCheck,
-  ArrowUp, ArrowDown, GraduationCap, ListOrdered, Printer, RefreshCw, Trophy
+  ArrowUp, ArrowDown, GraduationCap, ListOrdered, Printer, RefreshCw, Trophy, Pencil
 } from 'lucide-react'
 
 // বড় তালিকা পেজ ধরে ধরে আনা (Supabase একবারে সর্বোচ্চ ১০০০ সারি দেয়)
@@ -48,6 +48,13 @@ export default function AdminPanel() {
     if (err || data.user?.email !== ADMIN_EMAIL) { setError('অ্যাক্সেস অনুমোদিত নয়'); return }
     setAuthed(true)
   }
+
+  // আগের লগইন সেশন থাকলে আবার পাসওয়ার্ড না চেয়ে সরাসরি ঢোকা
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user?.email === ADMIN_EMAIL) setAuthed(true)
+    })
+  }, [])
 
   useEffect(() => {
     if (!authed) return
@@ -275,6 +282,10 @@ function StudentsTab() {
   const [classFilter, setClassFilter] = useState('all')
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const fileRef = useRef<HTMLInputElement>(null)
+  // শিক্ষার্থী এডিট (শ্রেণি বদলসহ)
+  const [editStudent, setEditStudent] = useState<any>(null)
+  const [editForm, setEditForm] = useState<any>({})
+  const [editBusy, setEditBusy] = useState(false)
 
   // রেজাল্ট থেকে আমদানি
   const [importYear, setImportYear] = useState(String(new Date().getFullYear()))
@@ -344,6 +355,90 @@ function StudentsTab() {
     await supabase.from('students').delete().eq('id', id)
     setStudents(s => s.filter(x => x.id !== id))
     setSelectedIds(prev => { const n = new Set(prev); n.delete(id); return n })
+  }
+
+  const nextRollFor = (cls: string, session: string, excludeId?: string) => {
+    const rolls = students
+      .filter(x => x.class === cls && x.session === session && x.id !== excludeId)
+      .map(x => rollNum(x.roll)).filter(n => Number.isInteger(n) && n > 0)
+    return String((rolls.length ? Math.max(...rolls) : 0) + 1)
+  }
+
+  const openEdit = (st: any) => {
+    setEditStudent(st)
+    setEditForm({
+      name: st.name || '', roll: String(st.roll || ''), class: st.class || '',
+      section: st.section || '', session: st.session || '',
+      father_name: st.father_name || '', mother_name: st.mother_name || '', phone: st.phone || '',
+    })
+    setErr(''); setMsg('')
+  }
+
+  // শ্রেণি বদলালে রোল নতুন শ্রেণির পরের সিরিয়ালে নিজে থেকে বসে (চাইলে বদলানো যায়)
+  const changeEditClass = (cls: string) => {
+    setEditForm((f: any) => ({
+      ...f, class: cls,
+      roll: cls === editStudent?.class && f.session === editStudent?.session
+        ? String(editStudent.roll)
+        : nextRollFor(cls, f.session, editStudent?.id),
+    }))
+  }
+
+  const saveEdit = async () => {
+    if (!editStudent) return
+    const old = editStudent
+    const name = (editForm.name || '').trim()
+    const cls = editForm.class
+    const session = (editForm.session || '').trim()
+    const rollN = Number(bnToEn(editForm.roll))
+    if (!name || !cls || !session) { setErr('নাম, শ্রেণি ও সেশন অবশ্যই লাগবে।'); return }
+    if (!Number.isInteger(rollN) || rollN < 1) { setErr('রোল অবশ্যই ১ বা তার বেশি সংখ্যা হতে হবে।'); return }
+    const dup = students.some(x => x.id !== old.id && x.class === cls && x.session === session && rollNum(x.roll) === rollN)
+    if (dup) { setErr(`${session} সেশনের ${cls} শ্রেণিতে রোল ${toBn(rollN)} আগেই আছে — অন্য রোল দিন।`); return }
+    setEditBusy(true); setErr(''); setMsg('')
+    try {
+      // অনুমোদিত ভর্তি আবেদনেও শ্রেণি/নাম বদলাতে হবে, নইলে পুরনো শ্রেণিতে আবার ঢুকে যাবে।
+      // তাই আবেদন আগে, শিক্ষার্থী পরে বদলানো হয়।
+      let appIds: string[] = []
+      if (cls !== old.class || name !== old.name) {
+        const { data: apps, error: appErr } = await supabase.from('admissions')
+          .select('*').eq('student_name_bn', old.name).eq('class_applying', old.class).eq('status', 'approved')
+        if (appErr) throw appErr
+        const matched = (apps || []).filter((a: any) => admissionSession(a) === old.session)
+        const byPhone = old.phone
+          ? matched.filter((a: any) => a.phone_father === old.phone || a.phone_mother === old.phone)
+          : []
+        appIds = (byPhone.length ? byPhone : matched).map((a: any) => a.id)
+        for (const id of appIds) {
+          const { error } = await supabase.from('admissions')
+            .update({ class_applying: cls, student_name_bn: name }).eq('id', id)
+          if (error) throw error
+        }
+      }
+      const payload = {
+        name, roll: String(rollN), class: cls,
+        section: editForm.section || null, session,
+        father_name: editForm.father_name || '', mother_name: editForm.mother_name || '',
+        phone: editForm.phone || '',
+      }
+      const { data, error } = await supabase.from('students')
+        .update(payload).eq('id', old.id).select().single()
+      if (error) {
+        // শিক্ষার্থী বদল না হলে আবেদন আগের অবস্থায় ফেরত
+        for (const id of appIds) {
+          await supabase.from('admissions')
+            .update({ class_applying: old.class, student_name_bn: old.name }).eq('id', id)
+        }
+        throw error
+      }
+      setStudents(list => list.map(x => x.id === old.id ? data : x))
+      setEditStudent(null)
+      setSessionFilter(session); setClassFilter(cls)
+      setMsg(cls !== old.class
+        ? `${name}-কে ${old.class} থেকে ${cls} শ্রেণিতে বসানো হয়েছে (${session} সেশন, রোল ${toBn(rollN)})। ভর্তি আবেদনেও শ্রেণি বদলে গেছে।`
+        : `${name}-এর তথ্য হালনাগাদ হয়েছে (${session} সেশন, ${cls}, রোল ${toBn(rollN)})।`)
+    } catch (e: any) { setErr('এডিট সংরক্ষণ হয়নি: ' + e.message) }
+    setEditBusy(false)
   }
 
   const handleExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -792,7 +887,12 @@ function StudentsTab() {
                   <td className="px-4 py-3 bangla text-sm text-neutral-500">{s.section || '—'}</td>
                   <td className="px-4 py-3 bangla text-sm text-neutral-500">{s.father_name}</td>
                   <td className="px-4 py-3 text-sm text-neutral-500">{s.phone}</td>
-                  <td className="px-4 py-3"><button onClick={() => del(s.id)} className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg"><Trash2 size={14} /></button></td>
+                  <td className="px-4 py-3">
+                    <div className="flex gap-1">
+                      <button onClick={() => openEdit(s)} title="এডিট করুন (শ্রেণি বদলসহ)" className="p-1.5 text-primary-600 hover:bg-primary-50 rounded-lg"><Pencil size={14} /></button>
+                      <button onClick={() => del(s.id)} title="মুছে ফেলুন" className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg"><Trash2 size={14} /></button>
+                    </div>
+                  </td>
                 </tr>
               ))}
               {!filtered.length && (
@@ -807,6 +907,61 @@ function StudentsTab() {
           দেখানো হচ্ছে {toBn(filtered.length)} জন
         </div>
       </div>
+
+      {/* শিক্ষার্থী এডিট */}
+      {editStudent && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => !editBusy && setEditStudent(null)}>
+          <div className="bg-white rounded-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-2">
+              <h3 className="font-display font-bold text-lg text-neutral-800 bangla">শিক্ষার্থী এডিট — {editStudent.name}</h3>
+              <button onClick={() => setEditStudent(null)} className="text-neutral-400 hover:text-neutral-600"><X size={20} /></button>
+            </div>
+            <p className="text-xs text-neutral-500 bangla mb-4">
+              শ্রেণি বদলালে রোল নতুন শ্রেণির পরের সিরিয়ালে নিজে থেকে বসবে, চাইলে বদলে নিতে পারবেন।
+              অনুমোদিত ভর্তি আবেদনেও শ্রেণি একসাথে বদলে যাবে, যাতে পুরনো শ্রেণিতে আবার না ঢোকে।
+            </p>
+            <div className="grid grid-cols-2 gap-3 mb-4">
+              <label className="col-span-2 text-sm bangla text-neutral-600">নাম
+                <input value={editForm.name} onChange={e => setEditForm((f: any) => ({ ...f, name: e.target.value }))} className={`${inputCls} w-full mt-1`} />
+              </label>
+              <label className="text-sm bangla text-neutral-600">শ্রেণি
+                <select value={editForm.class} onChange={e => changeEditClass(e.target.value)} className={`${inputCls} w-full mt-1`}>
+                  {SCHOOL.classes.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </label>
+              <label className="text-sm bangla text-neutral-600">রোল
+                <input value={editForm.roll} onChange={e => setEditForm((f: any) => ({ ...f, roll: e.target.value }))} className={`${inputCls} w-full mt-1`} />
+              </label>
+              <label className="text-sm bangla text-neutral-600">সেশন
+                <input value={editForm.session} onChange={e => setEditForm((f: any) => ({ ...f, session: e.target.value }))} className={`${inputCls} w-full mt-1`} />
+              </label>
+              <label className="text-sm bangla text-neutral-600">বিভাগ
+                <select value={editForm.section} onChange={e => setEditForm((f: any) => ({ ...f, section: e.target.value }))} className={`${inputCls} w-full mt-1`}>
+                  <option value="">বিভাগ নেই</option>
+                  {SCHOOL.sections.map(sec => <option key={sec} value={sec}>{sec}</option>)}
+                </select>
+              </label>
+              <label className="text-sm bangla text-neutral-600">পিতার নাম
+                <input value={editForm.father_name} onChange={e => setEditForm((f: any) => ({ ...f, father_name: e.target.value }))} className={`${inputCls} w-full mt-1`} />
+              </label>
+              <label className="text-sm bangla text-neutral-600">মাতার নাম
+                <input value={editForm.mother_name} onChange={e => setEditForm((f: any) => ({ ...f, mother_name: e.target.value }))} className={`${inputCls} w-full mt-1`} />
+              </label>
+              <label className="col-span-2 text-sm bangla text-neutral-600">ফোন
+                <input value={editForm.phone} onChange={e => setEditForm((f: any) => ({ ...f, phone: e.target.value }))} className={`${inputCls} w-full mt-1`} />
+              </label>
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button onClick={() => setEditStudent(null)} disabled={editBusy}
+                className="border border-neutral-300 px-5 py-2.5 rounded-xl text-sm bangla text-neutral-600">বাতিল</button>
+              <button onClick={saveEdit} disabled={editBusy}
+                className="bg-primary-600 hover:bg-primary-700 disabled:bg-neutral-400 text-white px-5 py-2.5 rounded-xl text-sm bangla font-medium flex items-center gap-2">
+                <Save size={15} />{editBusy ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করুন'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* প্রমোশন প্রিভিউ */}
       {promoRows && nextClass && (
@@ -1600,6 +1755,8 @@ function AdmissionsTab() {
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const [busyId, setBusyId] = useState('')
+  const [editApp, setEditApp] = useState<any>(null)
+  const [editClass, setEditClass] = useState('')
   useEffect(() => {
     (async () => {
       const { data, error } = await supabase.from('admissions').select('*').order('created_at', { ascending: false })
@@ -1632,6 +1789,50 @@ function AdmissionsTab() {
     } catch (e: any) { setErr('কাজটি হয়নি: ' + e.message) }
     setBusyId('')
   }
+  // আবেদনের শ্রেণি বদলানো; অনুমোদিত হলে শিক্ষার্থী তালিকাতেও একসাথে বদলায়
+  const saveClassEdit = async () => {
+    if (!editApp || !editClass || editClass === editApp.class_applying) { setEditApp(null); return }
+    const app = editApp
+    const oldClass = app.class_applying
+    const session = admissionSession(app)
+    setBusyId(app.id); setMsg(''); setErr('')
+    try {
+      let student: any = null
+      let newRoll = ''
+      if (app.status === 'approved') {
+        const { data: rows, error: qErr } = await supabase.from('students')
+          .select('*').eq('name', app.student_name_bn).eq('class', oldClass).eq('session', session)
+        if (qErr) throw qErr
+        const list = rows || []
+        student = list.find((x: any) => x.phone && (x.phone === app.phone_father || x.phone === app.phone_mother)) || list[0] || null
+        if (student) {
+          const { data: target, error: tErr } = await supabase.from('students')
+            .select('roll').eq('class', editClass).eq('session', session)
+          if (tErr) throw tErr
+          const rolls = (target || []).map((x: any) => rollNum(x.roll)).filter((n: number) => Number.isInteger(n) && n > 0)
+          newRoll = String((rolls.length ? Math.max(...rolls) : 0) + 1)
+        }
+      }
+      // আবেদন আগে বদলানো হয়, যাতে পুরনো শ্রেণিতে আবার শিক্ষার্থী না ঢোকে
+      const { error } = await supabase.from('admissions')
+        .update({ class_applying: editClass }).eq('id', app.id)
+      if (error) throw error
+      if (student) {
+        const { error: sErr } = await supabase.from('students')
+          .update({ class: editClass, roll: newRoll }).eq('id', student.id)
+        if (sErr) {
+          await supabase.from('admissions').update({ class_applying: oldClass }).eq('id', app.id)
+          throw sErr
+        }
+      }
+      setApps(a => a.map(x => x.id === app.id ? { ...x, class_applying: editClass } : x))
+      setEditApp(null)
+      setMsg(student
+        ? `${app.student_name_bn}-কে ${oldClass} থেকে ${editClass} শ্রেণিতে বসানো হয়েছে (${session} সেশন, রোল ${toBn(newRoll)})।`
+        : `${app.student_name_bn}-এর আবেদনের শ্রেণি ${oldClass} থেকে ${editClass} করা হয়েছে।`)
+    } catch (e: any) { setErr('শ্রেণি বদলানো হয়নি: ' + e.message) }
+    setBusyId('')
+  }
   return (
     <div>
       <h2 className="font-display text-2xl font-bold text-neutral-800 mb-6 bangla">ভর্তি আবেদন</h2>
@@ -1662,6 +1863,7 @@ function AdmissionsTab() {
                         <button disabled={busyId === a.id} onClick={() => update(a, 'approved')} title="অনুমোদন করে শিক্ষার্থী তালিকায় বসান" className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg disabled:opacity-40"><CheckCircle size={15} /></button>
                         <button disabled={busyId === a.id} onClick={() => update(a, 'rejected')} className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg disabled:opacity-40"><X size={15} /></button>
                       </>}
+                      <button onClick={() => { setEditApp(a); setEditClass(a.class_applying || '') }} title="শ্রেণি বদলান" className="p-1.5 text-primary-600 hover:bg-primary-50 rounded-lg"><Pencil size={15} /></button>
                       <button onClick={() => generateAdmissionPDF(a)} title="ডাউনলোড" className="p-1.5 text-primary-500 hover:bg-primary-50 rounded-lg"><Download size={15} /></button>
                     </div>
                   </td>
@@ -1671,6 +1873,34 @@ function AdmissionsTab() {
           </table>
         </div>
       </div>
+      {editApp && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => !busyId && setEditApp(null)}>
+          <div className="bg-white rounded-2xl p-6 w-full max-w-sm" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-2">
+              <h3 className="font-display font-bold text-lg text-neutral-800 bangla">শ্রেণি বদলান — {editApp.student_name_bn}</h3>
+              <button onClick={() => setEditApp(null)} className="text-neutral-400 hover:text-neutral-600"><X size={20} /></button>
+            </div>
+            <p className="text-xs text-neutral-500 bangla mb-4">
+              এখন {editApp.class_applying} শ্রেণিতে আছে।
+              {editApp.status === 'approved'
+                ? ' অনুমোদিত আবেদন বলে শিক্ষার্থী তালিকাতেও শ্রেণি বদলে যাবে এবং নতুন শ্রেণির পরের সিরিয়ালে রোল বসবে।'
+                : ' অনুমোদনের সময় নতুন শ্রেণিতেই শিক্ষার্থী তালিকায় ঢুকবে।'}
+            </p>
+            <select value={editClass} onChange={e => setEditClass(e.target.value)}
+              className="w-full border border-neutral-300 rounded-lg px-3 py-2.5 text-sm bangla focus:outline-none focus:border-primary-400 mb-4">
+              {SCHOOL.classes.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <div className="flex gap-3 justify-end">
+              <button onClick={() => setEditApp(null)} disabled={!!busyId}
+                className="border border-neutral-300 px-5 py-2.5 rounded-xl text-sm bangla text-neutral-600">বাতিল</button>
+              <button onClick={saveClassEdit} disabled={!!busyId || editClass === editApp.class_applying}
+                className="bg-primary-600 hover:bg-primary-700 disabled:bg-neutral-400 text-white px-5 py-2.5 rounded-xl text-sm bangla font-medium flex items-center gap-2">
+                <Save size={15} />{busyId ? 'বদলানো হচ্ছে...' : 'সংরক্ষণ করুন'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
